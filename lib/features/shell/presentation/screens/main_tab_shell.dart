@@ -30,6 +30,7 @@ class MainTabShell extends StatefulWidget {
 
 class _MainTabShellState extends State<MainTabShell> {
   late int _currentIndex;
+  late String _challengesTab;
   DateTime? _lastBackPressTime;
 
   @override
@@ -37,6 +38,7 @@ class _MainTabShellState extends State<MainTabShell> {
     super.initState();
     // Upload tab (index 2) is no longer a screen — open Studio instead.
     _currentIndex = widget.initialIndex == 2 ? 0 : widget.initialIndex;
+    _challengesTab = widget.initialChallengesTab;
   }
 
   @override
@@ -48,9 +50,12 @@ class _MainTabShellState extends State<MainTabShell> {
             widget.initialIndex == 2 ? _currentIndex : widget.initialIndex;
       });
     }
+    if (oldWidget.initialChallengesTab != widget.initialChallengesTab) {
+      setState(() => _challengesTab = widget.initialChallengesTab);
+    }
   }
 
-  void _onTabSelected(int index) {
+  void _onTabSelected(int index, {String? challengesTab}) {
     if (index == 2) {
       final id = widget.challengeId;
       final path = (id != null && id.isNotEmpty)
@@ -59,9 +64,17 @@ class _MainTabShellState extends State<MainTabShell> {
       context.push(path);
       return;
     }
-    if (index == _currentIndex) return;
+    final nextTab = (challengesTab != null && challengesTab.trim().isNotEmpty)
+        ? challengesTab.trim()
+        : null;
+    if (index == _currentIndex &&
+        (nextTab == null ||
+            nextTab.toLowerCase() == _challengesTab.toLowerCase())) {
+      return;
+    }
     setState(() {
       _currentIndex = index;
+      if (nextTab != null) _challengesTab = nextTab;
     });
   }
 
@@ -111,6 +124,7 @@ class _MainTabShellState extends State<MainTabShell> {
       },
       child: MainTabShellScope(
         isInsideMainTabShell: true,
+        selectTab: _onTabSelected,
         child: Scaffold(
           backgroundColor: Colors.white,
           body: IndexedStack(
@@ -119,7 +133,7 @@ class _MainTabShellState extends State<MainTabShell> {
               const HomeScreen(),
               ChallengesScreen(
                 categoryFilter: widget.categoryFilter,
-                initialTab: widget.initialChallengesTab,
+                initialTab: _challengesTab,
                 isActive: _currentIndex == 1,
               ),
               const ActivityCenterScreen(showBackButton: false),
@@ -128,7 +142,7 @@ class _MainTabShellState extends State<MainTabShell> {
           ),
           bottomNavigationBar: ArtableBottomNav(
             currentIndex: _currentIndex,
-            onTabSelected: _onTabSelected,
+            onTabSelected: (i) => _onTabSelected(i),
             variant: BottomNavVariant.standard,
           ),
         ),

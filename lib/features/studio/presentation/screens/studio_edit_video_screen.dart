@@ -308,9 +308,9 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
     for (final c in oldControllers.values) {
       try {
-        c.removeListener(_onVideoUpdate);
-        await c.pause();
-        await c.dispose();
+      c.removeListener(_onVideoUpdate);
+      await c.pause();
+      await c.dispose();
       } catch (_) {}
     }
 
@@ -385,8 +385,8 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
     } else {
       if (hasRec) {
         finalPaths.add(recPath);
-      } else if (combinedPath != null && combinedPath.trim().isNotEmpty && !finalPaths.contains(combinedPath.trim())) {
-        finalPaths.add(combinedPath.trim());
+    } else if (combinedPath != null && combinedPath.trim().isNotEmpty && !finalPaths.contains(combinedPath.trim())) {
+      finalPaths.add(combinedPath.trim());
       }
     }
 
@@ -514,7 +514,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
         thumbnailBytes: initialThumb,
       );
       clips[0] = updatedFirst;
-      _clipNotifier.setClips(clips, selectedIndex: 0);
+    _clipNotifier.setClips(clips, selectedIndex: 0);
       _controllers[updatedFirst.id] = firstController;
 
       firstController.addListener(_onVideoUpdate);
@@ -527,9 +527,9 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
       await _applyAudioVolumes();
 
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
           _videoError = false;
         });
       }
@@ -560,7 +560,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
       // Social-style editor: load first frame paused — user taps play manually.
       _playing = false;
-      _startPlaybackTimer();
+    _startPlaybackTimer();
       if (mounted) setState(() => _playing = false);
     } else {
       if (mounted) {
@@ -775,7 +775,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
         if (controller.value.isInitialized &&
             controller.value.duration.inMilliseconds > 0) {
-          await controller.setLooping(false);
+        await controller.setLooping(false);
           if (!mounted) return controller;
           final studio = context.read<StudioCubit>();
           try {
@@ -787,10 +787,10 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
               ? 0.0
               : studio.originalAudioVolume.clamp(0.0, 1.0);
           await controller.setVolume(originalVol);
-          return controller;
-        }
+        return controller;
+      }
         await controller.dispose();
-      } catch (e) {
+    } catch (e) {
         debugPrint('_initController attempt $attempt error for $path: $e');
         if (attempt < 3) {
           await Future<void>.delayed(Duration(milliseconds: 180 * attempt));
@@ -1134,8 +1134,8 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
       final ignoreSync = _ignoreAdvanceUntil != null &&
           DateTime.now().isBefore(_ignoreAdvanceUntil!);
       if (!ignoreSync) {
-        final studio = context.read<StudioCubit>();
-        if (studio.selectedMusic != null || studio.selectedTrack != null) {
+      final studio = context.read<StudioCubit>();
+      if (studio.selectedMusic != null || studio.selectedTrack != null) {
           StudioMusicPlaybackService.checkAndSyncVideoPosition(studio, _globalPositionMs);
         }
       }
@@ -1216,7 +1216,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
       try {
         await firstController.seekTo(firstClip.trimStart);
-      } catch (_) {}
+        } catch (_) {}
       firstController.removeListener(_onVideoUpdate);
       firstController.addListener(_onVideoUpdate);
       final ignoreMs = (400 / studio.speedMultiplier).clamp(250, 800).round();
@@ -1354,14 +1354,14 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
     if (_playing) {
       await _pauseAllPlayback();
       return;
-    }
+      }
 
-    final totalMs = _clipNotifier.totalTrimmedDuration.inMilliseconds;
-    // If at end of sequence, restart from clip 0
-    if (_globalPositionMs >= totalMs - 100) {
-      _activePlayingIndex = 0;
+      final totalMs = _clipNotifier.totalTrimmedDuration.inMilliseconds;
+      // If at end of sequence, restart from clip 0
+      if (_globalPositionMs >= totalMs - 100) {
+        _activePlayingIndex = 0;
       _setPosition(0);
-      await _seekClipToTrimStart(0);
+        await _seekClipToTrimStart(0);
     } else if (clips.isNotEmpty) {
       final idx = _activePlayingIndex.clamp(0, clips.length - 1);
       final clip = clips[idx];
@@ -1554,13 +1554,13 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
     if (pathsToAdd.isEmpty) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
           content: Text('No valid video found in the selected draft.'),
-          backgroundColor: Colors.deepOrange,
+            backgroundColor: Colors.deepOrange,
           duration: Duration(milliseconds: 1000),
-        ),
-      );
+          ),
+        );
       return;
     }
 
@@ -1569,13 +1569,13 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
     for (int i = 0; i < pathsToAdd.length; i++) {
       if (_clipNotifier.clips.length >= EditorClipListNotifier.maxClips) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reached maximum limit of 10 clips.'),
-            backgroundColor: Colors.deepOrange,
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Reached maximum limit of 10 clips.'),
+              backgroundColor: Colors.deepOrange,
             duration: Duration(milliseconds: 1000),
-          ),
-        );
+            ),
+          );
         break;
       }
 
@@ -1685,15 +1685,15 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
     }
 
     if (!mounted) return;
-    setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
         content: Text('Successfully merged ${_clipNotifier.clips.length} clips into 1 video!'),
-        backgroundColor: const Color(0xFF8B5CF6),
+            backgroundColor: const Color(0xFF8B5CF6),
         duration: const Duration(milliseconds: 1000),
         behavior: SnackBarBehavior.floating,
-      ),
-    );
+          ),
+        );
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1776,7 +1776,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
           context,
           onCropApplied: () async {
             if (!mounted) return;
-            final studio = context.read<StudioCubit>();
+        final studio = context.read<StudioCubit>();
             // Aspect ratio is preview-only here — no FFmpeg / controller rebuild.
             if (widget.draftId != null && _draft != null) {
               final updated = Map<String, dynamic>.from(_draft!);
@@ -2027,9 +2027,9 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
     for (final c in oldControllers.values) {
       try {
-        c.removeListener(_onVideoUpdate);
-        c.pause();
-        c.dispose();
+      c.removeListener(_onVideoUpdate);
+      c.pause();
+      c.dispose();
       } catch (_) {}
     }
     _clipNotifier.dispose();
@@ -2142,16 +2142,16 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
         _navigateBackFromEditor();
       },
       child: Scaffold(
-        backgroundColor: Colors.black,
-        body: SafeArea(
+      backgroundColor: Colors.black,
+      body: SafeArea(
           child: Stack(
             children: [
               Column(
-                children: [
-                  // ── 1. Top Bar ─────────────────────────────────────────────────
-                  _buildTopBar(_challenge),
+          children: [
+            // ── 1. Top Bar ─────────────────────────────────────────────────
+            _buildTopBar(_challenge),
 
-                  // ── 2. Video Preview ───────────────────────────────────────────
+            // ── 2. Video Preview ───────────────────────────────────────────
                   _buildVideoPreview(studio),
 
                   // ── 3+4. Controls + timeline (position ticks without rebuilding video)
@@ -2168,9 +2168,9 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
                     },
                   ),
 
-                  // ── 5. Bottom Toolbar ──────────────────────────────────────────
-                  _buildBottomBar(),
-                ],
+            // ── 5. Bottom Toolbar ──────────────────────────────────────────
+            _buildBottomBar(),
+          ],
               ),
             ],
           ),
@@ -2427,7 +2427,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
                 beautyOn: activeClip?.beautyOn ?? studio.recordingBeautyOn,
                 beautyIntensity: activeClip?.beautyIntensity ?? studio.recordingBeautyIntensity,
                 performanceMode: true,
-                child: Stack(
+              child: Stack(
                 fit: StackFit.expand,
                 children: [
                   // Video or placeholder — center-cropped to selected ratio
@@ -2450,7 +2450,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
                                     : 16,
                                 child: RepaintBoundary(
                                   // No ValueKey(controller) — remount breaks draft-continue playback.
-                                  child: VideoPlayer(c),
+                          child: VideoPlayer(c),
                                 ),
                               ),
                             ),
@@ -2661,22 +2661,22 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
         physics: const BouncingScrollPhysics(),
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: MediaQuery.sizeOf(context).width),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: items.map((item) {
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: items.map((item) {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: GestureDetector(
-                  onTap: () => _onToolbarAction(item.id),
-                  child: SizedBox(
+            onTap: () => _onToolbarAction(item.id),
+            child: SizedBox(
                     width: 58,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
                           width: 48,
                           height: 48,
-                          decoration: BoxDecoration(
+                    decoration: BoxDecoration(
                             color: item.isActive
                                 ? AppColors.purple.withValues(alpha: 0.25)
                                 : const Color(0xFF1C1C1E),
@@ -2695,23 +2695,23 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
                           ),
                         ),
                         const SizedBox(height: 5),
-                        Text(
-                          item.label,
+                  Text(
+                    item.label,
                           style: TextStyle(
                             color: item.isActive ? AppColors.purple : Colors.white70,
                             fontSize: 11.5,
-                            fontFamily: 'Inter',
+                      fontFamily: 'Inter',
                             fontWeight: item.isActive ? FontWeight.w600 : FontWeight.w500,
-                          ),
+                    ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
                   ),
-                ),
-              );
-            }).toList(),
+                ],
+                    ),
+              ),
+            ),
+          );
+        }).toList(),
           ),
         ),
       ),

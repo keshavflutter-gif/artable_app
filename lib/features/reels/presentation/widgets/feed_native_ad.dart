@@ -4,14 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import 'package:artable_app/core/constants/admob_ids.dart';
+
 /// Full-page AdMob native slot used in the Reels (Challenge Arena) feed.
 class FeedNativeAd extends StatefulWidget {
   const FeedNativeAd({super.key, this.fallback});
 
   final Widget? fallback;
 
-  static const String adUnitId = 'ca-app-pub-8377462640468284/6757458882';
-  static const String _testAdUnitId = 'ca-app-pub-3940256099942544/2247696110';
+  static String get adUnitId => AdMobIds.feedNative;
 
   @override
   State<FeedNativeAd> createState() => _FeedNativeAdState();
@@ -65,7 +66,7 @@ class _FeedNativeAdState extends State<FeedNativeAd> {
       if (loaded || !mounted) return;
 
       debugPrint('FeedNativeAd: production no-fill, retrying test native');
-      await _request(FeedNativeAd._testAdUnitId);
+      await _request(AdMobIds.nativeTest);
     } catch (e) {
       debugPrint('FeedNativeAd load error: $e');
     }

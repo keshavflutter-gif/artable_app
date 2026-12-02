@@ -212,13 +212,19 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
 
   List<FreeToUseTrack> get _filtered {
     final isLibrary = _activeCategory.toLowerCase() == 'music library';
-    final source = isLibrary ? _libraryTracks : _tracks;
+    final isAll = _activeCategory == 'All';
+    // Admin-uploaded library tracks first in All; FreeToUse catalog after.
+    final source = isLibrary
+        ? _libraryTracks
+        : isAll
+            ? <FreeToUseTrack>[..._libraryTracks, ..._tracks]
+            : _tracks;
     return source.where((t) {
       final matchesQuery = _query.isEmpty ||
           t.title.toLowerCase().contains(_query.toLowerCase()) ||
           t.artist.toLowerCase().contains(_query.toLowerCase()) ||
           t.category.toLowerCase().contains(_query.toLowerCase());
-      final matchesCategory = _activeCategory == 'All' ||
+      final matchesCategory = isAll ||
           isLibrary ||
           t.category.toLowerCase() == _activeCategory.toLowerCase();
       return matchesQuery && matchesCategory;
@@ -273,6 +279,15 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
       return;
     }
 
+    final audioUrl = track.audioUrl.trim();
+    if (audioUrl.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Audio URL is not available for this track.')),
+      );
+      return;
+    }
+
     final previewId = track.id;
     if (mounted) {
       setState(() {
@@ -281,7 +296,7 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
     }
     try {
       await player.stop();
-      await player.setUrl(track.audioUrl);
+      await player.setUrl(audioUrl);
       // User may have tapped another track (or cancelled) while URL was loading.
       if (!mounted || _playingTrackId != previewId) return;
       await player.play();

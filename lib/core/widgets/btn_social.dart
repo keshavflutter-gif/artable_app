@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -62,10 +60,8 @@ class SocialRow extends StatelessWidget {
       child: Row(
         children: [
           const BtnSocial(label: 'Google', assetPath: 'assets/google.svg'),
-          if (Platform.isIOS) ...[
-            const SizedBox(width: 12),
-            const BtnSocial(label: 'Apple', assetPath: 'assets/apple.svg'),
-          ],
+          const SizedBox(width: 12),
+          const BtnSocial(label: 'Apple', assetPath: 'assets/apple.svg'),
         ],
       ),
     );

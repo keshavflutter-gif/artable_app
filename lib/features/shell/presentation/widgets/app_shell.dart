@@ -9,18 +9,38 @@ class MainTabShellScope extends InheritedWidget {
   const MainTabShellScope({
     super.key,
     required this.isInsideMainTabShell,
+    required this.selectTab,
     required super.child,
   });
 
   final bool isInsideMainTabShell;
 
+  /// Switch bottom-nav tab inside [MainTabShell] without a no-op GoRouter go.
+  /// [challengesTab] e.g. `active`, `upcoming` — only applied when index is Challenges (1).
+  final void Function(int index, {String? challengesTab}) selectTab;
+
+  static MainTabShellScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<MainTabShellScope>();
+  }
+
   static bool of(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<MainTabShellScope>()?.isInsideMainTabShell ?? false;
+    return maybeOf(context)?.isInsideMainTabShell ?? false;
+  }
+
+  /// Prefer in-shell tab switch so View All works even when URL is already `/challenges`.
+  static void goToChallenges(BuildContext context, {String tab = 'active'}) {
+    final scope = maybeOf(context);
+    if (scope != null && scope.isInsideMainTabShell) {
+      scope.selectTab(1, challengesTab: tab);
+      return;
+    }
+    context.go('${AppRoutes.challenges}?tab=$tab');
   }
 
   @override
   bool updateShouldNotify(MainTabShellScope oldWidget) =>
-      isInsideMainTabShell != oldWidget.isInsideMainTabShell;
+      isInsideMainTabShell != oldWidget.isInsideMainTabShell ||
+      selectTab != oldWidget.selectTab;
 }
 
 class AppShell extends StatelessWidget {

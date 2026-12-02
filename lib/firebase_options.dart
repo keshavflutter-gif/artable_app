@@ -60,8 +60,8 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAO1vSm0sXYvyMJT0YnpQNvn60CqDhc08M',
-    appId: '1:530452506731:ios:6fa76cbe09cc705f67a92e',
+    apiKey: 'AIzaSyBT2TbK7DCMCluxOlDhB_gYhdX9F3PCIB8',
+    appId: '1:530452506731:ios:f9db7b190dcf92d567a92e',
     messagingSenderId: '530452506731',
     projectId: 'coffee-spark-ai-barista-5e2cd',
     storageBucket: 'coffee-spark-ai-barista-5e2cd.firebasestorage.app',

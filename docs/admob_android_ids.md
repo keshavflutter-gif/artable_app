@@ -23,6 +23,7 @@ ca-app-pub-8377462640468284~3296460099
 | Placement (proposal) | AdMob name | Format | Ad unit ID |
 |---|---|---|---|
 | Home Banner Ads | Android_Home_Banner | Banner | `ca-app-pub-8377462640468284/1511148864` |
+| Home bottom card (video-style) | Android_Feed_Native (reused) | Native advanced | `ca-app-pub-8377462640468284/6757458882` |
 | Feed Ads (banner) | Android_Feed_Banner | Banner | `ca-app-pub-8377462640468284/7637802428` |
 | Feed Ads (native) | Android_Feed_Native | Native advanced | `ca-app-pub-8377462640468284/6757458882` |
 | Video Ads | Android_Video_Interstitial | Interstitial | `ca-app-pub-8377462640468284/2385475747` |
@@ -86,6 +87,19 @@ ca-app-pub-8377462640468284~3296460099
 
 ---
 
-## 7. iOS (pending)
+## 7. iOS
 
-Create the same 6 ad units under an **iOS** AdMob app and add a second JSON block when ready.
+**App ID (Info.plist `GADApplicationIdentifier`):**
+```
+ca-app-pub-8377462640468284~1764915213
+```
+
+| Placement | Format | Ad unit ID |
+|---|---|---|
+| Home Banner | Banner | `ca-app-pub-8377462640468284/8180160654` |
+| Home Native (video-style card) | Native advanced | `ca-app-pub-8377462640468284/7410004460` |
+| Feed Banner | Banner | `ca-app-pub-8377462640468284/6442526821` |
+| Feed Native | Native advanced | `ca-app-pub-8377462640468284/7410004460` (same as Home Native) |
+| Interstitial | Interstitial | `ca-app-pub-8377462640468284/3624791797` |
+| Rewarded | Rewarded | `ca-app-pub-8377462640468284/3481321565` |
+| App Open | App open | `ca-app-pub-8377462640468284/2744448256` |

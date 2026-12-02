@@ -4,14 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import 'package:artable_app/core/constants/admob_ids.dart';
+
 /// Full-page AdMob banner slot used in the Reels (Challenge Arena) feed.
 class FeedBannerAd extends StatefulWidget {
   const FeedBannerAd({super.key, this.fallback});
 
   final Widget? fallback;
 
-  static const String adUnitId = 'ca-app-pub-8377462640468284/7637802428';
-  static const String _testAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
+  static String get adUnitId => AdMobIds.feedBanner;
 
   @override
   State<FeedBannerAd> createState() => _FeedBannerAdState();
@@ -49,7 +50,7 @@ class _FeedBannerAdState extends State<FeedBannerAd> {
       }
 
       debugPrint('FeedBannerAd: production no-fill, retrying test banner');
-      await _request(FeedBannerAd._testAdUnitId, AdSize.mediumRectangle);
+      await _request(AdMobIds.bannerTest, AdSize.mediumRectangle);
     } catch (e) {
       debugPrint('FeedBannerAd load error: $e');
     }

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import 'package:artable_app/core/constants/admob_ids.dart';
+
 /// AdMob banner for the Home Dashboard "Home Banner" slot.
 class HomeBannerAd extends StatefulWidget {
   const HomeBannerAd({super.key, this.fallback});
@@ -11,10 +13,7 @@ class HomeBannerAd extends StatefulWidget {
   /// Shown while the ad is loading, and if every request fails to fill.
   final Widget? fallback;
 
-  static const String adUnitId = 'ca-app-pub-8377462640468284/1511148864';
-
-  /// Google's official standard-banner test unit.
-  static const String _testAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
+  static String get adUnitId => AdMobIds.homeBanner;
 
   @override
   State<HomeBannerAd> createState() => _HomeBannerAdState();
@@ -57,7 +56,7 @@ class _HomeBannerAdState extends State<HomeBannerAd> {
         'AdMob rejected this app+unit (check package com.artable '
         'and that the unit is Banner). Retrying Google test banner.',
       );
-      await _requestBanner(HomeBannerAd._testAdUnitId, AdSize.banner);
+      await _requestBanner(AdMobIds.bannerTest, AdSize.banner);
     } catch (e) {
       debugPrint('HomeBannerAd load error: $e');
     }

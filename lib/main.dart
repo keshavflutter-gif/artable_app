@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'core/services/deep_link_service.dart';
@@ -80,6 +81,11 @@ Future<void> _warmAfterFirstFrame() async {
     await NotificationService.instance.initialize();
   } catch (e) {
     debugPrint('NotificationService deferred init warning: $e');
+  }
+  try {
+    await MobileAds.instance.initialize();
+  } catch (e) {
+    debugPrint('MobileAds init warning: $e');
   }
   unawaited(_preloadRemainingFonts());
   MusicApiService.prefetchTracks();

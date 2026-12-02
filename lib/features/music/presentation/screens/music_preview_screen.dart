@@ -152,10 +152,14 @@ class _MusicPreviewScreenState extends State<MusicPreviewScreen>
       if (!mounted) return;
       setState(() {
         if (track != null) {
-          _track = track;
+          // Keep list `extra` audio if detail payload omits the file URL.
+          final merged =
+              _track != null ? MusicTrack.merge(track, _track!) : track;
+          _track = merged;
           _error = null;
-          if (!_isLoaded && track.audioUrl.trim().isNotEmpty) {
-            unawaited(_preloadAudio(track.audioUrl.trim()));
+          final audio = merged.audioUrl.trim();
+          if (!_isLoaded && audio.isNotEmpty) {
+            unawaited(_preloadAudio(audio));
           }
         } else if (_track == null) {
           _error = 'Track not found.';

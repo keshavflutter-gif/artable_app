@@ -132,8 +132,22 @@ class NotificationService {
   }
 
   /// Retrieves the current FCM registration token.
+  /// On iOS, waits briefly for the APNs token first (required for FCM).
   Future<String?> getFcmToken() async {
     try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        String? apns = await _fcm.getAPNSToken();
+        var attempts = 0;
+        while (apns == null && attempts < 10) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          apns = await _fcm.getAPNSToken();
+          attempts++;
+        }
+        if (apns == null) {
+          debugPrint('FCM: APNs token not ready yet; retrying getToken anyway.');
+        }
+      }
+
       final token = await _fcm.getToken();
       _currentToken = token;
       debugPrint('====================================================');

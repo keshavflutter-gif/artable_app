@@ -27,6 +27,7 @@ import 'package:artable_app/core/widgets/no_internet_dialog.dart';
 import 'package:artable_app/features/home/presentation/bloc/home_state.dart';
 import 'package:artable_app/features/home/data/models/home_ui_mapper.dart';
 import 'package:artable_app/features/home/presentation/widgets/home_banner_ad.dart';
+import 'package:artable_app/features/home/presentation/widgets/home_native_ad.dart';
 import 'package:artable_app/features/referral/presentation/bloc/referral_cubit.dart';
 import 'package:artable_app/features/challenges/presentation/bloc/challenges_cubit.dart';
 import 'package:artable_app/features/wallet/presentation/bloc/wallet_cubit.dart';
@@ -274,7 +275,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _MegaPromoScroll(banners: megaPromoBanners),
                   ),
                 ),
-                const SliverToBoxAdapter(child: _DownloadBanner()),
+                const SliverToBoxAdapter(
+                  child: HomeNativeAd(fallback: _DownloadBanner()),
+                ),
               ],
             ),
           ),
@@ -527,18 +530,18 @@ class _HeroSlider extends StatelessWidget {
           if (linkUrl != null && linkUrl.isNotEmpty) {
             if (linkUrl.startsWith('http://') ||
                 linkUrl.startsWith('https://')) {
-              context.go('${AppRoutes.challenges}?tab=active');
+              MainTabShellScope.goToChallenges(context);
             } else if (linkUrl.contains('challenges')) {
-              context.go('${AppRoutes.challenges}?tab=active');
+              MainTabShellScope.goToChallenges(context);
             } else if (linkUrl.contains('membership')) {
               context.push(AppRoutes.membershipPlan);
             } else if (linkUrl.contains('invite')) {
               context.push(AppRoutes.inviteFriends);
             } else {
-              context.go('${AppRoutes.challenges}?tab=active');
+              MainTabShellScope.goToChallenges(context);
             }
           } else {
-            context.go('${AppRoutes.challenges}?tab=active');
+            MainTabShellScope.goToChallenges(context);
           }
         }
 
@@ -561,7 +564,7 @@ class _HeroSlider extends StatelessWidget {
     } else {
       slides = <Widget>[
         _HeroMainSlide(
-          onJoin: () => context.go('${AppRoutes.challenges}?tab=active'),
+          onJoin: () => MainTabShellScope.goToChallenges(context),
         ),
         _HeroSecondarySlide(
           imageUrl:
@@ -908,7 +911,7 @@ void _openMegaPromoBanner(BuildContext context, Map<String, dynamic> banner) {
     context.push('${AppRoutes.challengeDetail}?id=$challengeId');
     return;
   }
-  context.go('${AppRoutes.challenges}?tab=active');
+  MainTabShellScope.goToChallenges(context);
 }
 
 /// Home quick-strip destinations — keep labels + routes in one place.
@@ -924,8 +927,7 @@ void _openHomeQuickAction(BuildContext context, Map<String, dynamic> action) {
       push(AppRoutes.studioStart);
       return;
     case 'active challenges':
-      // Tab shell — use go so we don't stack another MainTabShell.
-      go('${AppRoutes.challenges}?tab=active');
+      MainTabShellScope.goToChallenges(context);
       return;
     case 'winners':
       push(AppRoutes.winners);
@@ -963,7 +965,7 @@ void _openHomeQuickAction(BuildContext context, Map<String, dynamic> action) {
   if (href.contains('submit-entry')) {
     push(AppRoutes.submitEntry);
   } else if (href.contains('challenges')) {
-    go('${AppRoutes.challenges}?tab=active');
+    MainTabShellScope.goToChallenges(context);
   } else if (href.startsWith('/') && href != '#') {
     push(href);
   }
@@ -1169,26 +1171,29 @@ class _ActiveChallengesCard extends StatelessWidget {
                 ],
               ),
               GestureDetector(
-                onTap: () =>
-                    context.go('${AppRoutes.challenges}?tab=active'),
-                child: const Row(
-                  children: [
-                    Text(
-                      'View All',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                behavior: HitTestBehavior.opaque,
+                onTap: () => MainTabShellScope.goToChallenges(context),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        'View All',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF7420E8),
+                        ),
+                      ),
+                      SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
                         color: Color(0xFF7420E8),
                       ),
-                    ),
-                    SizedBox(width: 2),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 16,
-                      color: Color(0xFF7420E8),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1260,7 +1265,7 @@ class _MiniChallengeCard extends StatelessWidget {
       if (id != null && id.toString().isNotEmpty) {
         context.push('/challenge-detail?id=$id');
       } else {
-        context.go('${AppRoutes.challenges}?tab=active');
+        MainTabShellScope.goToChallenges(context);
       }
     }
 
@@ -1903,7 +1908,7 @@ class _DownloadBannerState extends State<_DownloadBanner> {
   Future<void> _onDownloadNow() async {
     // User is already inside the app — drive them to Challenges to join & win.
     if (!mounted) return;
-    context.go(AppRoutes.challenges);
+    MainTabShellScope.goToChallenges(context);
   }
 
   @override
