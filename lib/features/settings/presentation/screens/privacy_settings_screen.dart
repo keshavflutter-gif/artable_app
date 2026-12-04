@@ -18,7 +18,7 @@ class PrivacySettingsScreen extends StatefulWidget {
 }
 
 class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
-  var _privacy = <String, dynamic>{
+  static const _defaultPrivacy = <String, dynamic>{
     'profileVisibility': 'public',
     'showTalentScore': true,
     'showRewardEarnings': false,
@@ -27,7 +27,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     'allowProfileSearch': true,
     'blockedUsersCount': 0,
   };
+  var _privacy = Map<String, dynamic>.from(_defaultPrivacy);
   var _loading = true;
+  /// Last values confirmed by the server. Used to revert the UI when a save fails.
+  var _lastSaved = Map<String, dynamic>.from(_defaultPrivacy);
   SettingsRepository? _repo;
 
   SettingsRepository _repository() {
@@ -57,12 +60,20 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       if (!mounted) return;
       setState(() {
         _privacy = _normalizePrivacy({..._privacy, ...data});
+        _lastSaved = Map<String, dynamic>.from(_privacy);
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
+      _showError("Couldn't load your privacy settings. Please try again.");
     }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// API may send PUBLIC/PRIVATE — UI uses lowercase. Coerce bools safely.
@@ -91,9 +102,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   }
 
   Future<void> _persist() async {
+    final snapshot = Map<String, dynamic>.from(_privacy);
     try {
       final auth = context.read<AuthCubit>();
-      final body = Map<String, dynamic>.from(_privacy);
+      final body = Map<String, dynamic>.from(snapshot);
       final vis = body['profileVisibility']?.toString().trim().toLowerCase();
       if (vis == 'public' || vis == 'private') {
         // Backend stores uppercase enum.
@@ -104,7 +116,14 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
         sessionToken: auth.sessionToken,
         refreshToken: auth.refreshToken,
       );
-    } catch (_) {}
+      if (!mounted) return;
+      _lastSaved = snapshot;
+    } catch (_) {
+      if (!mounted) return;
+      // Revert the toggle so the screen shows the value the server actually has.
+      setState(() => _privacy = Map<String, dynamic>.from(_lastSaved));
+      _showError("Couldn't save your privacy setting. Please try again.");
+    }
   }
 
   void _updatePrivacy(void Function() mutate) {

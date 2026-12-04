@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:artable_app/features/auth/presentation/bloc/auth_cubit.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -199,6 +200,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final isLoading = context.select<HomeCubit, bool>((vm) => vm.isLoading);
     final hasLoaded = context.select<HomeCubit, bool>((vm) => vm.hasLoaded);
+    final isAdFree =
+        context.select<AuthCubit, bool>((auth) => auth.state.isAdFree);
     final quickActions = [
       ...MockData.QUICK_ACTIONS,
       {
@@ -236,9 +239,10 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 const SliverToBoxAdapter(child: StudioHeader()),
-                const SliverToBoxAdapter(
-                  child: HomeBannerAd(fallback: _SponsoredBanner()),
-                ),
+                if (!isAdFree)
+                  const SliverToBoxAdapter(
+                    child: HomeBannerAd(fallback: _SponsoredBanner()),
+                  ),
                 SliverToBoxAdapter(
                   child: _HeroSlider(
                     controller: _heroController,
@@ -275,9 +279,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _MegaPromoScroll(banners: megaPromoBanners),
                   ),
                 ),
-                const SliverToBoxAdapter(
-                  child: HomeNativeAd(fallback: _DownloadBanner()),
-                ),
+                if (!isAdFree)
+                  const SliverToBoxAdapter(
+                    child: HomeNativeAd(fallback: _DownloadBanner()),
+                  ),
               ],
             ),
           ),
@@ -875,7 +880,10 @@ class _HeroSecondarySlide extends StatelessWidget {
 /// Maps an Active challenge into the home horizontal promo card shape.
 Map<String, dynamic> _activeChallengeToMegaPromo(Map<String, dynamic> c) {
   final id = (c['id'] ?? '').toString().trim();
-  final prize = (c['prize'] ?? c['prizePoolLabel'] ?? '').toString().trim();
+  final prize = (c['prize'] ?? c['prizePoolLabel'] ?? '')
+      .toString()
+      .trim()
+      .replaceAll(r'$', '₹');
   final timeLeft =
       (c['timeLeft'] ?? c['daysLeftLabel'] ?? 'Active').toString().trim();
   final daysRaw = c['daysLeft'];

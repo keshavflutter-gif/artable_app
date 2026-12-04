@@ -22,6 +22,7 @@ class UserInfo {
     this.rewardEarnings,
     this.isBlueTick,
     this.isVerified,
+    this.isPrime,
     this.isFollowing = false,
     this.rawJson,
     this.totalLikes = 0,
@@ -57,6 +58,7 @@ class UserInfo {
   final String? rewardEarnings;
   final bool? isBlueTick;
   final bool? isVerified;
+  final bool? isPrime;
   final bool isFollowing;
   final Map<String, dynamic>? rawJson;
   final int totalLikes;
@@ -164,6 +166,7 @@ class UserInfo {
       rewardEarnings: json['rewardEarnings']?.toString() ?? json['reward_earnings']?.toString(),
       isBlueTick: _parseBool(json['isBlueTick'] ?? json['is_blue_tick']),
       isVerified: _parseBool(json['isVerified'] ?? json['is_verified']),
+      isPrime: _parseBool(json['isPrime'] ?? json['is_prime']),
       isFollowing: _parseBool(json['isFollowing'] ?? json['is_following'] ?? json['following']),
       totalLikes: _parseInt(json['totalLikes'] ?? json['total_likes']) ?? 0,
       totalViews: _parseInt(json['totalViews'] ?? json['total_views']) ?? 0,

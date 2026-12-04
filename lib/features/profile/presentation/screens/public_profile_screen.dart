@@ -221,6 +221,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final avatarUrl = u.profilePhotoUrl ?? '';
     final coverUrl = u.coverImageUrl ?? '';
     final isVerified = u.isVerified == true || u.isBlueTick == true;
+    final isPrime = u.isPrime == true;
 
     final reelsCubit = context.watch<ReelsCubit>();
     final trendingCubit = context.watch<TrendingVideosCubit>();
@@ -509,6 +510,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           Icons.verified_rounded,
                           color: AppColors.blue,
                           size: 17,
+                        ),
+                      ],
+                      if (isPrime) ...[
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.diamond_rounded,
+                          color: Color(0xFF8B3DFF),
+                          size: 16,
                         ),
                       ],
                     ],

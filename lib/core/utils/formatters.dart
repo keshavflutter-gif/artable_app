@@ -2,6 +2,11 @@
 abstract final class AppFormatters {
   static const _fixedToday = '2026-07-11';
 
+  /// The app deals only in rupees, so a dollar sign coming from the backend
+  /// (e.g. `$90,000`) is shown as `₹90,000`. This changes the symbol only;
+  /// the amount itself must already be in rupees from the API.
+  static String toRupeeLabel(String label) => label.replaceAll(r'$', '₹');
+
   static DateTime? tryParseDate(String raw) {
     final str = raw.trim();
     if (str.isEmpty) return null;

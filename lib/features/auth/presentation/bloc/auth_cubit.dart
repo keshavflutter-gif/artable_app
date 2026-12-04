@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math';
@@ -30,6 +31,7 @@ import 'package:artable_app/features/auth/data/models/token_verify_request.dart'
 import 'package:artable_app/features/auth/data/models/token_verify_response.dart';
 import 'package:artable_app/features/auth/data/models/update_profile_request.dart';
 import 'package:artable_app/features/auth/data/models/user_info.dart';
+import 'package:artable_app/features/membership/data/repositories/membership_repository.dart';
 import 'package:artable_app/features/profile/data/models/follow_response.dart';
 import 'package:artable_app/features/profile/data/repositories/profile_repository.dart';
 import 'package:artable_app/features/auth/data/models/verify_otp_request.dart';
@@ -147,6 +149,83 @@ class AuthCubit extends Cubit<AuthState> {
       currentUser: updatedUser,
       clearError: true,
     ));
+  }
+
+  DateTime? _lastMembershipRefresh;
+  bool _isRefreshingMembership = false;
+
+  /// Loads the signed-in user's membership from `GET /app/membership/me` so
+  /// Prime / ad-free status survives app restarts. Throttled unless [force].
+  Future<void> refreshMembership({bool force = false}) async {
+    if (_isRefreshingMembership || isClosed) return;
+    final hasSession = (state.sessionToken?.isNotEmpty ?? false) ||
+        (state.refreshToken?.isNotEmpty ?? false);
+    if (!hasSession || state.sessionToken == 'design_preview') return;
+    final last = _lastMembershipRefresh;
+    if (!force &&
+        last != null &&
+        DateTime.now().difference(last) < const Duration(minutes: 5)) {
+      return;
+    }
+
+    _isRefreshingMembership = true;
+    try {
+      final me = await MembershipRepository(
+        onTokensRefreshed: applyRefreshedTokens,
+        onSessionRefreshFailed: handleSessionRefreshFailed,
+      ).getMyMembership(
+        sessionToken: state.sessionToken,
+        refreshToken: state.refreshToken,
+      );
+      // Ignore the result if the user logged out while the request ran.
+      if (isClosed || !state.isLoggedIn || me['success'] == false) return;
+      _lastMembershipRefresh = DateTime.now();
+      applyMembershipStatus(me);
+    } catch (e) {
+      debugPrint('[AUTH_CUBIT] refreshMembership failed: $e');
+    } finally {
+      _isRefreshingMembership = false;
+    }
+  }
+
+  void _clearMembershipFlags(Map<String, dynamic> user) {
+    for (final key in const [
+      'isPrime',
+      'adFree',
+      'diamondBadge',
+      'membership',
+      'plan',
+      'membershipExpiresAt',
+    ]) {
+      user.remove(key);
+    }
+    _lastMembershipRefresh = null;
+  }
+
+  /// Stores Prime flags returned by membership payment verification.
+  void applyMembershipStatus(Map<String, dynamic> data) {
+    final updatedUser = Map<String, dynamic>.from(state.currentUser);
+    final plan = data['plan']?.toString();
+    if (plan != null && plan.isNotEmpty) {
+      updatedUser['membership'] = plan;
+      updatedUser['plan'] = plan;
+    }
+    final isPrime =
+        data['isPrime'] == true || plan?.toUpperCase() == 'PRIME';
+    if (data.containsKey('isPrime') || (plan != null && plan.isNotEmpty)) {
+      updatedUser['isPrime'] = isPrime;
+    }
+    if (data.containsKey('adFree')) {
+      updatedUser['adFree'] = data['adFree'] == true;
+    }
+    if (data.containsKey('diamondBadge')) {
+      updatedUser['diamondBadge'] = data['diamondBadge'] == true;
+    }
+    final expiresAt = data['expiresAt']?.toString();
+    if (expiresAt != null && expiresAt.isNotEmpty) {
+      updatedUser['membershipExpiresAt'] = expiresAt;
+    }
+    emit(state.copyWith(currentUser: updatedUser));
   }
 
   /// Design-only local profile update (no API, no validation).
@@ -1076,6 +1155,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
       clearedUser['bio'] = '';
+      _clearMembershipFlags(clearedUser);
 
       emit(state.copyWith(
         isLoading: false,
@@ -1100,6 +1180,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
       clearedUser['bio'] = '';
+      _clearMembershipFlags(clearedUser);
 
       emit(state.copyWith(
         isLoading: false,
@@ -1123,6 +1204,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
       clearedUser['bio'] = '';
+      _clearMembershipFlags(clearedUser);
 
       emit(state.copyWith(
         isLoading: false,
@@ -1164,6 +1246,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
       clearedUser['bio'] = '';
+      _clearMembershipFlags(clearedUser);
 
       emit(state.copyWith(
         isLoading: false,
@@ -1474,6 +1557,7 @@ class AuthCubit extends Cubit<AuthState> {
           lastRegisteredFullName: newRegName,
           userId: newUid,
         ));
+        unawaited(refreshMembership());
       }
 
       return userInfo;

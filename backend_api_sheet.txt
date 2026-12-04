@@ -1,0 +1,27 @@
+ARTABLE - BACKEND API CHANGE SHEET
+Base URL: http://server.keshavinfotechdemo2.com:3055
+Status checked: Friday, Dec 4, 2026, 2:08 PM (live app test)
+
+Envelope for all responses: { "success": true|false, "message": "...", "data": ... }
+Authenticated calls need headers: Authorization: Bearer <sessionToken>, Refresh-Token: <refreshToken>
+
+#  | Priority | Endpoint                                 | Change needed                                                                                          | Status (Dec 4, 2:08 PM)
+---|----------|------------------------------------------|--------------------------------------------------------------------------------------------------------|------------------------
+1  | BLOCKING | GET  /app/membership/plans               | Return a Prime plan. Currently data: []. Needs id, name/slug containing "prime", price (299), currency (INR). | NOT DONE - app shows "Prime plan is unavailable"
+2  | BLOCKING | POST /app/membership/subscribe           | Body { planId }. Return orderId, keyId, amountInPaise (29900 for Rs 299), currency "INR", planId.      | NOT TESTED (needs item 1)
+3  | BLOCKING | POST /app/membership/verify-payment      | Accept planId, razorpay_order_id, razorpay_payment_id, razorpay_signature. Verify HMAC signature. Activate Prime. Return plan, planId, isPrime, adFree, diamondBadge, expiresAt. | NOT TESTED (needs item 1)
+4  | BLOCKING | GET  /app/membership/me                  | After purchase return plan "PRIME", planId, isPrime true, adFree true, diamondBadge true, expiresAt. Basic users: plan "BASIC" (already works). | PARTLY OK (Basic works; Prime not testable yet)
+5  | HIGH     | GET  /user/:id, feed creators, own profile | Include isPrime (or is_prime) for the diamond badge.                                              | NOT CHECKED
+6  | HIGH     | Trending, Reels, Challenges, GET /user/:id | Exclude videos and data of PRIVATE profiles.                                                      | NOT DONE (app does not filter)
+6b | HIGH     | PUT  /app/settings/privacy               | Store profileVisibility as "PUBLIC" or "PRIVATE" (app sends uppercase).                               | NOT CHECKED
+7  | MEDIUM   | Challenge and winner prize fields        | Return prize amounts in rupees, e.g. { "amount": 90000, "currency": "INR" }.                           | NOT CHECKED (app shows Rs symbol only)
+8  | MEDIUM   | GET /app/leaderboard, GET /app/winners   | Define score formula, winner count, ties, weekly/monthly ranges, publish timing, payout.                | NOT DEFINED
+9  | LOW      | POST /app/videos/{id}/rate               | Confirm it accepts { "score": "7.5" } on a 0-10 scale in 0.5 steps.                                    | NOT CHECKED
+10 | MEDIUM   | GET /app/static-pages/privacy-policy     | Update content: no location data, what Private means, permissions used, ad SDK data. Legal review.     | NOT DONE
+
+NOTES
+- Live test on Dec 4, 2:08 PM: logged in as a Basic user, opened Membership, tapped
+  "Upgrade to Prime". App showed "Prime plan is unavailable. Retrying..." because the
+  plans list is empty. Items 2 to 4 cannot be tested until item 1 is done.
+- Earlier unauthenticated calls to /app/membership/* return 401 "No token provided".
+  Use a logged-in session to test.

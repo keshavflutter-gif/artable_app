@@ -1,0 +1,223 @@
+ARTABLE - BACKEND API CHANGES
+==============================
+Base URL: http://server.keshavinfotechdemo2.com:3055
+All responses use the envelope: { "success": true|false, "message": "...", "data": ... }
+Authenticated endpoints need headers:
+  Authorization: Bearer <sessionToken>
+  Refresh-Token: <refreshToken>
+
+
+1. PRIME PLAN MUST EXIST (BLOCKING - Upgrade to Prime fails without it)
+-----------------------------------------------------------------------
+GET /app/membership/plans
+
+Current response (broken):
+  { "success": true, "data": [] }
+
+Required response:
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "<plan id>",
+        "name": "Prime",
+        "slug": "prime",
+        "price": 299,
+        "currency": "INR"
+      }
+    ]
+  }
+
+Notes:
+- "id" is the plan id that subscribe and verify-payment must accept.
+  (App also accepts "planId" or "_id".)
+- "name" or "slug" should contain "prime".
+- "price" is in rupees (299 = Rs 299).
+
+
+2. SUBSCRIBE (Razorpay order creation)
+--------------------------------------
+POST /app/membership/subscribe
+Body: { "planId": "<plan id>" }
+
+Required response data:
+  {
+    "orderId": "order_XXXX",        (Razorpay order id; "razorpayOrderId" also accepted)
+    "keyId": "rzp_test_XXXX",       (Razorpay key id; "razorpayKeyId" also accepted)
+    "amountInPaise": 29900,         (Rs 299 = 29900 paise; must match the plan price)
+    "currency": "INR",
+    "planId": "<plan id>"
+  }
+
+
+3. VERIFY PAYMENT
+-----------------
+POST /app/membership/verify-payment
+Body (snake_case Razorpay fields):
+  {
+    "planId": "<plan id>",
+    "razorpay_order_id": "order_XXXX",
+    "razorpay_payment_id": "pay_XXXX",
+    "razorpay_signature": "<signature>"
+  }
+
+Required behaviour:
+- Verify the signature (HMAC SHA256 of "order_id|payment_id" with the key secret).
+- On success, activate Prime for the user.
+
+Required response:
+  {
+    "success": true,
+    "message": "...",
+    "data": {
+      "plan": "PRIME",
+      "planId": "<plan id>",
+      "isPrime": true,
+      "adFree": true,
+      "diamondBadge": true,
+      "expiresAt": "<ISO date>"
+    }
+  }
+
+
+4. MY MEMBERSHIP
+----------------
+GET /app/membership/me
+
+Current response (OK for Basic users):
+  {
+    "success": true,
+    "data": {
+      "plan": "BASIC",
+      "planId": null,
+      "active": true,
+      "isPrime": false,
+      "adFree": false,
+      "diamondBadge": false,
+      "expiresAt": null
+    }
+  }
+
+After a Prime purchase it must return:
+  "plan": "PRIME", "planId": "<plan id>", "isPrime": true,
+  "adFree": true, "diamondBadge": true, "expiresAt": "<ISO date>"
+
+
+5. PRIME FLAG ON USER PROFILES
+------------------------------
+Profile and user endpoints (GET /user/:id, feed creators, own profile) should include:
+  "isPrime": true|false       (also accepted as "is_prime")
+Used to show the diamond badge.
+
+
+6. PRIVATE PROFILES (must be enforced on the server)
+----------------------------------------------------
+The app saves the setting but does not filter content itself.
+Private profiles must be excluded from:
+  - Trending feed
+  - Reels feed
+  - Challenge entries / public challenge listings
+  - GET /user/:id (return limited data or an error for private profiles)
+
+Settings endpoint:
+  PUT /app/settings/privacy
+  profileVisibility must be stored as "PUBLIC" or "PRIVATE" (app sends uppercase).
+
+
+7. PRIZE AMOUNTS IN RUPEES
+--------------------------
+Challenge and winner prizes are displayed with the "₹" symbol by the app
+(the app replaces "$" with "₹"). Confirm that the backend stores and returns
+prize amounts in rupees. Preferred format:
+  "prize": { "amount": 90000, "currency": "INR" }
+or a string such as "₹90,000".
+
+
+8. LEADERBOARD AND WINNERS (backend rules needed)
+-------------------------------------------------
+The app only displays what the backend returns from:
+  GET /app/leaderboard   (tabs: Global, Challenge, Weekly, Monthly)
+  GET /app/winners
+
+Backend must define and implement:
+  - Score formula (how talent scores are computed)
+  - Number of winners per challenge / period
+  - Tie-breaking rules
+  - Weekly and monthly date ranges
+  - When results are published
+  - How prizes are paid out
+
+
+9. VIDEO RATING (confirm it exists)
+-----------------------------------
+POST /app/videos/{id}/rate
+Body: { "score": "7.5" }
+Scale: 0 to 10 in 0.5 steps.
+
+
+10. PRIVACY POLICY CONTENT (served by backend)
+----------------------------------------------
+GET /app/static-pages/privacy-policy
+GET /app/static-pages/terms-conditions
+Update the privacy policy to state:
+  - Location data is not collected.
+  - Videos on public profiles are visible to all users.
+  - What "Private" profile means and where it is enforced.
+  - Permissions used: camera, microphone, photos/videos, notifications, internet.
+  - Ad-related data handled by ad SDKs (if ads are shown).
+Have legal review before publishing.
+
+
+TESTING NOTES
+-------------
+- Earlier live checks returned 401 "Unauthorized: No token provided" for membership endpoints
+  without a session. Test with a logged-in user.
+- On the test phone, /app/membership/plans returned 200 with "data": [] (see item 1).
+
+
+QUESTIONS ANSWERED (for the backend team)
+=========================================
+
+Q1. When a user switches their profile from Public to Private, are their videos
+    hidden from Trending, Reels, Challenges and public profile views?
+
+A1. Not from the app. The app saves the setting with PUT /app/settings/privacy
+    (profileVisibility = "PRIVATE") and does not filter any feed by it. Trending,
+    Reels, Challenges and public profile screens show whatever the API returns.
+    The backend must hide the user's videos and limit public profile data for
+    private accounts. Note that the Privacy Settings screen says some information
+    stays visible for challenge participation and winner announcements, so the
+    backend must define exactly which data remains public.
+
+
+Q2. Convert the prize from dollars to rupees. Is this a backend or app change?
+
+A2. Both, in different ways:
+    - App (done): every prize text now replaces "$" with "₹". This covers the home
+      cards, challenge cards, submit entry, studio and winners screens. The app
+      only changes the symbol, not the amount.
+    - Backend (needed): the amount itself must be in rupees. The app has no
+      exchange rate. If the backend stores $90,000, the app will show ₹90,000,
+      which is wrong. Return amounts in INR, for example:
+        "prize": { "amount": 90000, "currency": "INR" }
+      or change the stored value and send it as a rupee string.
+
+
+Q3. Is any API change needed? (Short list - full details above.)
+
+    1. Seed the Prime plan (blocking): GET /app/membership/plans returns data: [].
+    2. POST /app/membership/subscribe: return orderId, keyId, amountInPaise,
+       currency and planId.
+    3. POST /app/membership/verify-payment: accept planId and the razorpay_* fields,
+       verify the signature, activate Prime, and return the membership state.
+    4. GET /app/membership/me: after purchase return plan "PRIME", planId, isPrime,
+       adFree, diamondBadge and expiresAt.
+    5. Profiles (/user/:id, feed creators, own profile): include isPrime.
+    6. Private profiles: exclude from Trending, Reels, Challenges and /user/:id.
+       Store PUBLIC or PRIVATE on PUT /app/settings/privacy.
+    7. Prizes: send rupee amounts.
+    8. Leaderboard and winners: define score formula, winner count, ties, date
+       ranges, publish timing and payout.
+    9. Rating: confirm POST /app/videos/{id}/rate accepts {"score": "7.5"} (0-10).
+   10. Privacy policy: update /app/static-pages/privacy-policy (no location data,
+       what Private means, permissions used).

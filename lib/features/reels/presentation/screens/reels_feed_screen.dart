@@ -76,6 +76,11 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
         ? context.watch<ReelsCubit>()
         : context.read<ReelsCubit>();
 
+    // Prime members don't see ads between reels.
+    final isAdFree = listen
+        ? context.select<AuthCubit, bool>((auth) => auth.state.isAdFree)
+        : context.read<AuthCubit>().state.isAdFree;
+
     final Set<String> seenIds = {};
     final List<Map<String, dynamic>> rawList = [];
 
@@ -210,7 +215,7 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
     for (final reel in rawList) {
       cards.add(_FeedItem.reel(reel));
       sinceAd++;
-      if (sinceAd == 3) {
+      if (!isAdFree && sinceAd == 3) {
         cards.add(
           nextNative ? const _FeedItem.nativeAd() : const _FeedItem.bannerAd(),
         );

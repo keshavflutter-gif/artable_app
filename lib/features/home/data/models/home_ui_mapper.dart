@@ -66,7 +66,7 @@ class HomeUiMapper {
       'id': _stringValue(item['id']),
       'title': _stringValue(item['title']),
       'timeLeft': timeLeft.isNotEmpty ? timeLeft : 'Active',
-      'prize': prize.isNotEmpty ? prize : '₹5,000',
+      'prize': prize.isNotEmpty ? prize.replaceAll(r'$', '₹') : '₹5,000',
       'imageUrl': image.isNotEmpty
           ? image
           : 'https://images.unsplash.com/photo-1547153760-18fc86324498?w=800&q=80',

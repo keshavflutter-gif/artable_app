@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import 'package:http/http.dart' as http;
 
+import 'package:artable_app/core/network/api_config.dart';
 import 'package:artable_app/core/utils/media_url_utils.dart';
 import 'package:artable_app/core/utils/mp4_merger.dart';
 
@@ -31,9 +32,9 @@ class StudioVideoPlayerUtils {
         // Resolve relative backend URLs to absolute URLs
         if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
           if (clean.startsWith('/') && !File(clean).existsSync()) {
-            clean = 'http://server.keshavinfotechdemo2.com:3055$clean';
+            clean = '${ApiConfig.baseUrl}$clean';
           } else if (clean.contains('uploads/') && !File(clean).existsSync()) {
-            clean = 'http://server.keshavinfotechdemo2.com:3055/${clean.replaceFirst(RegExp(r'^/+'), '')}';
+            clean = '${ApiConfig.baseUrl}/${clean.replaceFirst(RegExp(r'^/+'), '')}';
           }
         }
 

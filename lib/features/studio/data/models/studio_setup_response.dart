@@ -143,17 +143,17 @@ class StudioSetupChallenge {
     final rawReward = rewardPool?.trim() ?? '';
     String prize = '';
     if (rawReward.isNotEmpty) {
-      if (rawReward.startsWith('\$')) {
-        prize = '$rawReward Prize Pool';
+      if (rawReward.startsWith('\$') || rawReward.startsWith('₹')) {
+        prize = '${rawReward.replaceFirst('\$', '₹')} Prize Pool';
       } else {
         final numVal = int.tryParse(rawReward);
         if (numVal != null) {
           final formatted = numVal >= 1000
               ? '${(numVal / 1000).toStringAsFixed(numVal % 1000 == 0 ? 0 : 1)}k'
               : numVal.toString();
-          prize = '\$$formatted Prize Pool';
+          prize = '₹$formatted Prize Pool';
         } else {
-          prize = '\$$rawReward Prize Pool';
+          prize = '₹$rawReward Prize Pool';
         }
       }
     }

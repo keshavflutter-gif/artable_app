@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:artable_app/core/network/api_auth_headers.dart';
 import 'package:artable_app/core/network/api_client.dart';
+import 'package:artable_app/core/network/api_config.dart';
 import 'package:artable_app/core/network/api_session_callbacks_factory.dart';
 import 'package:artable_app/core/storage/auth_storage_service.dart';
 import 'package:artable_app/features/studio/data/services/video_thumbnail_generator.dart';
@@ -377,10 +378,10 @@ class VideosRepository {
         if (cleanClip.startsWith('http://') || cleanClip.startsWith('https://')) {
           slots[i] = cleanClip;
         } else if (cleanClip.startsWith('/') && !File(cleanClip).existsSync()) {
-          slots[i] = 'http://server.keshavinfotechdemo2.com:3055$cleanClip';
+          slots[i] = '${ApiConfig.baseUrl}$cleanClip';
         } else if (cleanClip.contains('uploads/') && !File(cleanClip).existsSync()) {
           slots[i] =
-              'http://server.keshavinfotechdemo2.com:3055/${cleanClip.replaceFirst(RegExp(r'^/+'), '')}';
+              '${ApiConfig.baseUrl}/${cleanClip.replaceFirst(RegExp(r'^/+'), '')}';
         } else if (_normPath(cleanClip) == mainNorm) {
           slots[i] = finalVideoUrl;
         } else {

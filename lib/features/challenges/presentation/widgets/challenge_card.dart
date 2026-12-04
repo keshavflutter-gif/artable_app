@@ -51,7 +51,8 @@ class ChallengeCard extends StatelessWidget {
       }
     }
     final title = challenge['title'] as String? ?? '';
-    final rawPrize = challenge['prize'] as String? ?? '₹5,000';
+    final rawPrize =
+        (challenge['prize'] as String? ?? '₹5,000').replaceAll(r'$', '₹');
     final prizeLabel = rawPrize.contains('Prize') ? rawPrize : '$rawPrize Prize Pool';
     final participantsCount = challenge['participants'] is int
         ? challenge['participants'] as int

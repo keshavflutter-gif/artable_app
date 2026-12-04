@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/theme/app_typography.dart';
 import 'package:artable_app/core/utils/challenge_helpers.dart';
+import 'package:artable_app/core/utils/formatters.dart';
 import 'package:artable_app/app/routes/app_routes.dart';
 import 'package:artable_app/features/shell/presentation/widgets/app_shell.dart';
 import 'package:artable_app/core/widgets/gradient_button.dart';
@@ -249,7 +250,7 @@ class _SummaryCard extends StatelessWidget {
                     style: AppTypography.body(fontSize: 12, color: AppColors.textSoft),
                   ),
                 Text(
-                  challenge['prize']?.toString() ?? '',
+                  AppFormatters.toRupeeLabel(challenge['prize']?.toString() ?? ''),
                   style: AppTypography.body(fontSize: 12, color: AppColors.textSoft),
                 ),
                 if (formattedDate.isNotEmpty)

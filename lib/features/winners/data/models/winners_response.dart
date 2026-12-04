@@ -208,9 +208,11 @@ class WinnerItem {
   String get displayPrize {
     if (prizeWon != null && prizeWon!.trim().isNotEmpty) {
       final p = prizeWon!.trim();
-      return p.startsWith('₹') || p.startsWith(r'$') ? p : '₹$p';
+      if (p.startsWith(r'$')) return p.replaceFirst(r'$', '₹');
+      return p.startsWith('₹') ? p : '₹$p';
     }
-    return prize ?? 'Prize Awarded';
+    final fallback = prize;
+    return fallback == null ? 'Prize Awarded' : fallback.replaceAll(r'$', '₹');
   }
 
   String get displayBannerUrl {

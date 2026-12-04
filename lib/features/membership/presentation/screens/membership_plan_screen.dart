@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:artable_app/app/theme/app_colors.dart';
+import 'package:artable_app/core/constants/payment_constants.dart';
 import 'package:artable_app/app/theme/app_gradients.dart';
 import 'package:artable_app/core/network/api_response_helpers.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
@@ -16,6 +17,14 @@ import 'package:artable_app/features/payment/data/models/payment_options_model.d
 import 'package:artable_app/features/payment/data/models/payment_result_model.dart';
 import 'package:artable_app/features/payment/data/services/razorpay_service.dart';
 import 'package:artable_app/features/trending/presentation/bloc/trending_videos_cubit.dart';
+
+String? _planIdOf(Map<String, dynamic> plan) {
+  for (final key in const ['id', 'planId', '_id']) {
+    final value = plan[key]?.toString().trim();
+    if (value != null && value.isNotEmpty) return value;
+  }
+  return null;
+}
 
 const _kPlanComparisonRows = [
   {'feature': 'Ads', 'basic': 'Shown', 'prime': 'None'},
@@ -56,51 +65,73 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    try {
-      final auth = context.read<AuthCubit>();
-      final me = await _repository().getMyMembership(
-        sessionToken: auth.sessionToken,
-        refreshToken: auth.refreshToken,
-      );
-      final plans = await _repository().getPlans(
-        sessionToken: auth.sessionToken,
-        refreshToken: auth.refreshToken,
-      );
+    final auth = context.read<AuthCubit>();
+    final repo = _repository();
 
-      final planName = (me['plan'] ??
-              me['currentPlan'] ??
-              me['tier'] ??
-              'basic')
+    // Load current membership and plans independently. If /me fails, the
+    // plans must still load, otherwise Upgrade has no plan id.
+    var planName = 'basic';
+    try {
+      final me = await repo.getMyMembership(
+        sessionToken: auth.sessionToken,
+        refreshToken: auth.refreshToken,
+      );
+      planName = (me['plan'] ?? me['currentPlan'] ?? me['tier'] ?? 'basic')
           .toString()
           .toLowerCase();
-      Map<String, dynamic>? primePlan;
-      for (final p in plans) {
-        final slug = (p['slug'] ?? p['code'] ?? p['name'] ?? '')
-            .toString()
-            .toLowerCase();
-        if (slug.contains('prime')) {
-          primePlan = p;
-          break;
-        }
-      }
-      primePlan ??= plans.isNotEmpty ? plans.last : null;
-
-      final price = primePlan?['price'] ??
-          primePlan?['amount'] ??
-          primePlan?['priceLabel'];
-      final priceLabel = price != null ? '₹$price' : '₹299';
-
-      if (!mounted) return;
-      setState(() {
-        _currentPlan = planName.contains('prime') ? 'prime' : 'basic';
-        _primePrice = priceLabel.toString();
-        _primePlanId = primePlan?['id']?.toString();
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
+      // Keep app-wide Prime / ad-free flags in sync with the server.
+      if (me['success'] != false) auth.applyMembershipStatus(me);
+    } catch (e) {
+      debugPrint('[MEMBERSHIP] Failed to load current membership: $e');
     }
+
+    var plans = <Map<String, dynamic>>[];
+    try {
+      plans = await repo.getPlans(
+        sessionToken: auth.sessionToken,
+        refreshToken: auth.refreshToken,
+      );
+    } catch (e) {
+      debugPrint('[MEMBERSHIP] Failed to load plans: $e');
+    }
+
+    Map<String, dynamic>? primePlan;
+    for (final p in plans) {
+      final slug =
+          (p['slug'] ?? p['code'] ?? p['name'] ?? '').toString().toLowerCase();
+      if (slug.contains('prime')) {
+        primePlan = p;
+        break;
+      }
+    }
+    primePlan ??= plans.isNotEmpty ? plans.last : null;
+
+    final price =
+        primePlan?['price'] ?? primePlan?['amount'] ?? primePlan?['priceLabel'];
+    final priceLabel = price != null ? '₹$price' : '₹299';
+
+    if (!mounted) return;
+    setState(() {
+      _currentPlan = planName.contains('prime') ? 'prime' : 'basic';
+      _primePrice = priceLabel.toString();
+      _primePlanId = primePlan == null ? null : _planIdOf(primePlan);
+      _loading = false;
+    });
+  }
+
+  void _onUpgradeTap() {
+    final planId = _primePlanId;
+    if (planId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Prime plan is unavailable. Retrying...'),
+          backgroundColor: Color(0xFFFF3D77),
+        ),
+      );
+      unawaited(_load());
+      return;
+    }
+    context.push('/prime-payment?planId=${Uri.encodeComponent(planId)}');
   }
 
   @override
@@ -132,11 +163,7 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
                   // Prime Plan Card
                   _PrimePlanCard(
                     price: '$_primePrice INR',
-                    onUpgrade: _primePlanId == null
-                        ? null
-                        : () => context.push(
-                              '/prime-payment?planId=${Uri.encodeComponent(_primePlanId!)}',
-                            ),
+                    onUpgrade: _onUpgradeTap,
                   ),
 
                   const SizedBox(height: 22),
@@ -785,7 +812,7 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
       final id = _planId;
       if (id != null && id.isNotEmpty) {
         for (final p in plans) {
-          if (p['id']?.toString() == id) {
+          if (_planIdOf(p) == id) {
             selected = p;
             break;
           }
@@ -810,7 +837,7 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
 
       if (!mounted) return;
       setState(() {
-        _planId = selected?['id']?.toString() ?? _planId;
+        _planId = selected == null ? _planId : (_planIdOf(selected) ?? _planId);
         _amount = amount;
         _priceStr = '₹${amount % 1 == 0 ? amount.toInt() : amount}';
         _loading = false;
@@ -819,6 +846,13 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
     }
+  }
+
+  int? _readInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    if (value == null) return null;
+    return int.tryParse(value.toString());
   }
 
   Future<void> _pay() async {
@@ -845,18 +879,25 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
           data['orderId']?.toString();
       final keyId = data['razorpayKeyId']?.toString() ??
           data['keyId']?.toString();
+      final currency = data['currency']?.toString();
+      final amountInPaise = _readInt(data['amountInPaise']);
       final amountRaw = data['amount'] ?? _amount;
-      var amount = amountRaw is num
-          ? amountRaw.toDouble()
-          : (double.tryParse(amountRaw.toString()) ?? _amount);
-      // Razorpay order amounts are usually integers in paise. PaymentOptionsModel
-      // expects rupees and multiplies by 100 — convert when clearly paise.
-      final hasOrder = orderId != null && orderId.isNotEmpty;
-      final looksLikePaise = amount >= 100 &&
-          amount == amount.roundToDouble() &&
-          amount > (_amount * 5);
-      if (hasOrder && looksLikePaise) {
-        amount = amount / 100.0;
+      final amount = amountInPaise != null
+          ? amountInPaise / 100.0
+          : (amountRaw is num
+              ? amountRaw.toDouble()
+              : (double.tryParse(amountRaw.toString()) ?? _amount));
+      final checkoutPlanId =
+          data['planId']?.toString().trim().isNotEmpty == true
+              ? data['planId'].toString()
+              : planId;
+
+      if (orderId == null || orderId.isEmpty) {
+        throw Exception('Payment order was not created.');
+      }
+      // Never fall back to the bundled test key for a server-created order.
+      if (keyId == null || keyId.isEmpty) {
+        throw Exception('Payment key was not provided by the server.');
       }
 
       final user = auth.currentUser;
@@ -866,12 +907,16 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
       _razorpay.openCheckout(
         options: PaymentOptionsModel(
           amount: amount,
+          amountInPaise: amountInPaise,
           orderId: orderId,
-          keyId: (keyId != null && keyId.isNotEmpty) ? keyId : null,
+          keyId: keyId,
+          currency: (currency != null && currency.isNotEmpty)
+              ? currency
+              : PaymentConstants.currencyINR,
           description: 'Artable Prime Membership',
           userEmail: email,
           userContact: phone,
-          notes: {'planId': planId},
+          notes: {'planId': checkoutPlanId},
         ),
         onResult: (PaymentResult result) async {
           if (!mounted) return;
@@ -881,7 +926,7 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
               result.signature != null) {
             try {
               final verify = await _repository().verifyPayment(
-                planId: planId,
+                planId: checkoutPlanId,
                 razorpayOrderId: result.orderId!,
                 razorpayPaymentId: result.paymentId!,
                 razorpaySignature: result.signature!,
@@ -891,6 +936,9 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
               if (!mounted) return;
               setState(() => _paying = false);
               if (verify['success'] == true) {
+                final verified =
+                    ApiResponseHelpers.dataAsMap(verify) ?? verify;
+                context.read<AuthCubit>().applyMembershipStatus(verified);
                 context.go('/subscription-success');
               } else {
                 _showError(verify['message']?.toString() ??
@@ -1164,7 +1212,7 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Visa •••• 4242',
+                                'Razorpay Checkout',
                                 style: TextStyle(
                                   fontFamily: 'Poppins',
                                   fontSize: 13,
@@ -1174,7 +1222,7 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Dummy card for preview',
+                                'UPI, cards, net banking & wallets',
                                 style: TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 10.5,
@@ -1192,7 +1240,7 @@ class _PrimePaymentScreenState extends State<PrimePaymentScreen> {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Text(
-                            'PREVIEW ONLY',
+                            'SECURE',
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 9,

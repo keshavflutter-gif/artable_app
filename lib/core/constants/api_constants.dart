@@ -1,7 +1,10 @@
+import 'package:artable_app/core/network/api_config.dart';
+
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl = 'http://server.keshavinfotechdemo2.com:3055';
+  /// Kept for compatibility; the domain is configured only in [ApiConfig].
+  static const String baseUrl = ApiConfig.baseUrl;
   static const int connectTimeout = 30000;
   static const int receiveTimeout = 30000;
 

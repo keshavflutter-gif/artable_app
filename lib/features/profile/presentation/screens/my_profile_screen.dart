@@ -120,7 +120,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 ? currentUser['avatarUrl'] as String
                 : ''));
 
-    final isPrime = user?.isPrime ?? false;
+    // Profile API flag, or the membership status restored from /membership/me.
+    final isPrime = (user?.isPrime ?? false) || auth.state.isPrime;
     final isVerified = user?.isVerified == true ||
         user?.isBlueTick == true ||
         auth.isBlueTick ||

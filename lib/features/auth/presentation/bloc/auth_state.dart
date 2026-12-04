@@ -117,6 +117,11 @@ class AuthState {
   dynamic get socialLinks => currentUser['socialLinks'];
   bool get isBlueTick => currentUser['isBlueTick'] == true || currentUser['isVerified'] == true;
   bool get isVerified => isBlueTick;
+  bool get isPrime => currentUser['isPrime'] == true;
+
+  /// Prime members get an ad-free experience. Falls back to [isPrime] when
+  /// the API has not sent an explicit `adFree` flag.
+  bool get isAdFree => (currentUser['adFree'] as bool?) ?? isPrime;
 
   AuthState copyWith({
     Map<String, dynamic>? currentUser,

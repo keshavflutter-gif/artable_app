@@ -177,6 +177,16 @@ class CreatorInfoRow extends StatelessWidget {
             (profileUser?.isBlueTick == true ||
                 profileUser?.isVerified == true));
 
+    // Diamond badge for Prime creators (own status comes from membership).
+    final isPrime = reel['isPrime'] == true ||
+        reel['is_prime'] == true ||
+        reel['isPrime']?.toString() == 'true' ||
+        (userMap != null &&
+            (userMap['isPrime'] == true ||
+                userMap['is_prime'] == true ||
+                userMap['isPrime']?.toString() == 'true')) ||
+        (isSelf && (profileUser?.isPrime == true || authCubit.state.isPrime));
+
     void navigateToProfile() {
       if (onTapProfile != null) {
         onTapProfile!();
@@ -265,6 +275,14 @@ class CreatorInfoRow extends StatelessWidget {
                               Icons.verified,
                               size: 14,
                               color: Color(0xFF3B9DFF),
+                            ),
+                          ],
+                          if (isPrime) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.diamond_rounded,
+                              size: 13,
+                              color: Color(0xFFB57BFF),
                             ),
                           ],
                         ],

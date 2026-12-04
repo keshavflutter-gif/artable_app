@@ -132,7 +132,9 @@ class StudioHeroCard extends StatelessWidget {
         : '60';
 
     final categoryStr = (challenge['category'] as String?)?.trim() ?? '';
-    final prizeStr = (challenge['prize'] as String?)?.trim() ?? '';
+    final prizeStr = AppFormatters.toRupeeLabel(
+      (challenge['prize'] as String?)?.trim() ?? '',
+    );
     final endDateRaw = (challenge['endDate'] as String?)?.trim() ?? '';
     final formattedDate = endDateRaw.isNotEmpty ? AppFormatters.formatDate(endDateRaw) : '';
 
@@ -369,7 +371,7 @@ class ChallengeSummaryCard extends StatelessWidget {
                   style: AppTextStyles.hint12.copyWith(fontSize: 12),
                 ),
                 Text(
-                  challenge['prize'] as String? ?? '',
+                  AppFormatters.toRupeeLabel(challenge['prize'] as String? ?? ''),
                   style: AppTextStyles.hint12.copyWith(fontSize: 12),
                 ),
                 Text(

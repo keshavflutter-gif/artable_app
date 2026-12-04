@@ -3,8 +3,12 @@ import 'package:artable_app/core/constants/payment_constants.dart';
 /// Configuration options passed to Razorpay checkout dialog.
 class PaymentOptionsModel {
   /// The amount in rupees (e.g., 99.0 for ₹99).
-  /// Will be automatically multiplied by 100 to convert to paise for Razorpay.
+  /// Converted to paise for Razorpay unless [amountInPaise] is set.
   final double amount;
+
+  /// Exact charge in the smallest currency unit. When set, this is sent to
+  /// Razorpay instead of deriving paise from [amount].
+  final int? amountInPaise;
 
   /// Razorpay Order ID generated from your backend server.
   /// Mandatory for authentic backend-verified payments.
@@ -33,6 +37,7 @@ class PaymentOptionsModel {
 
   const PaymentOptionsModel({
     required this.amount,
+    this.amountInPaise,
     this.orderId,
     this.name = PaymentConstants.merchantName,
     required this.description,
@@ -47,8 +52,8 @@ class PaymentOptionsModel {
   Map<String, dynamic> toMap() {
     final Map<String, dynamic> map = {
       'key': keyId ?? PaymentConstants.razorpayKeyId,
-      // Razorpay expects amount in smallest currency unit (paise for INR)
-      'amount': (amount * 100).toInt(),
+      // Razorpay expects amount in the smallest currency unit (paise for INR).
+      'amount': amountInPaise ?? (amount * 100).round(),
       'name': name,
       'description': description,
       'currency': currency,

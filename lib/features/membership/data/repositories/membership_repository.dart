@@ -85,9 +85,9 @@ class MembershipRepository {
       ApiConstants.membershipVerifyPayment,
       body: {
         'planId': planId.trim(),
-        'razorpayOrderId': razorpayOrderId,
-        'razorpayPaymentId': razorpayPaymentId,
-        'razorpaySignature': razorpaySignature,
+        'razorpay_order_id': razorpayOrderId,
+        'razorpay_payment_id': razorpayPaymentId,
+        'razorpay_signature': razorpaySignature,
       },
       headers: ApiResponseHelpers.authHeaders(
         sessionToken: sessionToken,
