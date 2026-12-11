@@ -17,6 +17,7 @@ class WithdrawalRequestScreen extends StatefulWidget {
 
 class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
   final _amountController = TextEditingController();
+  ScaffoldMessengerState? _messenger;
   var _success = false;
   var _submitting = false;
 
@@ -27,9 +28,30 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  @override
   void dispose() {
+    _messenger?.clearSnackBars();
     _amountController.dispose();
     super.dispose();
+  }
+
+  void _showErrorSnackBar(String message) {
+    final messenger = _messenger ?? ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: const Color(0xFFFF3D77),
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 
   void _onQuickSelect(String val, String available) {
@@ -458,25 +480,14 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                                       ) ??
                                       0.0;
                                   if (parsed < 50.0) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Minimum withdrawal amount is ₹50.',
-                                        ),
-                                        backgroundColor: Color(0xFFFF3D77),
-                                      ),
+                                    _showErrorSnackBar(
+                                      'Minimum withdrawal amount is ₹50.',
                                     );
                                     return;
                                   }
                                   if (parsed > available) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Amount exceeds available balance ($availableStr).',
-                                        ),
-                                        backgroundColor:
-                                            const Color(0xFFFF3D77),
-                                      ),
+                                    _showErrorSnackBar(
+                                      'Amount exceeds available balance ($availableStr).',
                                     );
                                     return;
                                   }
@@ -489,12 +500,7 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                                   if (err == null) {
                                     setState(() => _success = true);
                                   } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(err),
-                                        backgroundColor: const Color(0xFFFF3D77),
-                                      ),
-                                    );
+                                    _showErrorSnackBar(err);
                                   }
                                 },
                           borderRadius: BorderRadius.circular(27),

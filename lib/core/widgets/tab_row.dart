@@ -22,7 +22,7 @@ class TabRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 2),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
+        physics: const ClampingScrollPhysics(),
         clipBehavior: Clip.none,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -37,17 +37,18 @@ class TabRow extends StatelessWidget {
                 onTap: () => onTabSelected(index),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 140),
-                  padding: EdgeInsets.symmetric(
-                    vertical: active ? 10.5 : 9,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 9,
                     horizontal: 16,
                   ),
                   decoration: BoxDecoration(
                     gradient: active ? AppGradients.button : null,
                     color: active ? null : Colors.white,
                     borderRadius: BorderRadius.circular(999),
-                    border: active
-                        ? null
-                        : Border.all(color: AppColors.inputBorder, width: 1.5),
+                    border: Border.all(
+                      color: active ? Colors.transparent : AppColors.inputBorder,
+                      width: 1.5,
+                    ),
                     boxShadow: active
                         ? const [
                             BoxShadow(

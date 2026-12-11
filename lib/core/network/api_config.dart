@@ -9,4 +9,5 @@ class ApiConfig {
     'API_BASE_URL',
     defaultValue: 'https://app.artablestudio.com',
   );
+
 }

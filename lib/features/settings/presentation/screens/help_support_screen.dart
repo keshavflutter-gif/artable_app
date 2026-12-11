@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:artable_app/app/theme/app_gradients.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
@@ -326,13 +327,25 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                             ),
                           ),
                           GestureDetector(
-                            onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Support chat opened.'),
-                                  backgroundColor: Color(0xFF8B3DFF),
-                                ),
-                              );
+                            onTap: () async {
+                              final waUri = Uri.parse('https://wa.me/917888906090');
+                              var launched = false;
+                              try {
+                                launched = await launchUrl(
+                                  waUri,
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              } catch (_) {}
+                              if (!launched && context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..clearSnackBars()
+                                  ..showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Could not open WhatsApp.'),
+                                      backgroundColor: Color(0xFF8B3DFF),
+                                    ),
+                                  );
+                              }
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

@@ -149,15 +149,19 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final controller = _cameraController;
-    if (controller == null) return;
 
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused) {
       unawaited(WakelockPlus.disable());
       unawaited(StudioMusicPlaybackService.pause());
-      unawaited(_detachAndDisposeCamera(_cameraController));
+      if (controller != null) {
+        unawaited(_detachAndDisposeCamera(controller));
+      }
     } else if (state == AppLifecycleState.resumed) {
       unawaited(WakelockPlus.enable());
-      _initDeviceCamera();
+      if (_recordedVideoController == null &&
+          (controller == null || !controller.value.isInitialized)) {
+        _initDeviceCamera();
+      }
     }
   }
 

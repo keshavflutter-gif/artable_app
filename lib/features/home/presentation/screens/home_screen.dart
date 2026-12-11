@@ -199,7 +199,6 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
     final isLoading = context.select<HomeCubit, bool>((vm) => vm.isLoading);
-    final hasLoaded = context.select<HomeCubit, bool>((vm) => vm.hasLoaded);
     final isAdFree =
         context.select<AuthCubit, bool>((auth) => auth.state.isAdFree);
     final quickActions = [
@@ -286,12 +285,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          if (isLoading && !hasLoaded)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(minHeight: 2),
+          if (isLoading)
+            const Positioned.fill(
+              child: ColoredBox(
+                color: Color(0x88FFFFFF),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.purple),
+                ),
+              ),
             ),
         ],
       ),
@@ -923,7 +924,10 @@ void _openMegaPromoBanner(BuildContext context, Map<String, dynamic> banner) {
 }
 
 /// Home quick-strip destinations — keep labels + routes in one place.
-void _openHomeQuickAction(BuildContext context, Map<String, dynamic> action) {
+Future<void> _openHomeQuickAction(
+  BuildContext context,
+  Map<String, dynamic> action,
+) async {
   final label = (action['label'] as String? ?? '').trim().toLowerCase();
   final href = (action['href'] as String? ?? '').trim();
 
@@ -942,7 +946,9 @@ void _openHomeQuickAction(BuildContext context, Map<String, dynamic> action) {
       return;
     case 'rewards':
       context.read<RewardsCubit>().loadRewards();
-      push(AppRoutes.rewards);
+      await context.push(AppRoutes.rewards);
+      if (!context.mounted) return;
+      context.read<HomeCubit>().loadHomeDashboard(forceRefresh: true);
       return;
     case 'invite friends':
       push(AppRoutes.inviteFriends);

@@ -150,7 +150,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
     return AppScreen(
       bottomNav: AppBottomNav(current: AppRoutes.myProfile),
-      child: RefreshIndicator(
+      child: profileState.isLoading
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.purple),
+            )
+          : RefreshIndicator(
         onRefresh: () async {
           await Future.wait([
             context.read<ProfileCubit>().loadProfile(forceRefresh: true),
@@ -705,9 +709,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         _buildActionCard(
           icon: Icons.account_balance_wallet_outlined,
           label: 'Wallet',
-          onTap: () {
+          onTap: () async {
             context.read<WalletCubit>().loadWalletInfo();
-            context.push('/wallet');
+            await context.push('/wallet');
+            if (!context.mounted) return;
+            context.read<ProfileCubit>().loadProfile(forceRefresh: true);
           },
         ),
         const SizedBox(width: 12),

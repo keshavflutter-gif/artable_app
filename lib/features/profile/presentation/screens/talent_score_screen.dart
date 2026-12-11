@@ -21,7 +21,7 @@ class _TalentScoreScreenState extends State<TalentScoreScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future.microtask(() {
       if (!mounted) return;
       context.read<StatsCubit>().loadStats(forceRefresh: true);
       try {
@@ -67,14 +67,17 @@ class _TalentScoreScreenState extends State<TalentScoreScreen> {
       if (scored) return total.toStringAsFixed(1);
     } catch (_) {}
 
-    return (u['talentScore'] as num?)?.toStringAsFixed(1) ?? '0.0';
+    if (data != null && data.overallTalentScoreLabel.isNotEmpty) {
+      return data.overallTalentScoreLabel;
+    }
+    return '0.0';
   }
 
   @override
   Widget build(BuildContext context) {
     final statsVm = context.watch<StatsCubit>();
     final data = statsVm.data;
-    final isLoading = statsVm.isLoading && !statsVm.hasLoaded;
+    final isLoading = statsVm.isLoading;
     final u = MockHelpers.currentUser;
 
     return AppScreen(

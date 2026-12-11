@@ -22,10 +22,11 @@ class _RewardsScreenState extends State<RewardsScreen> {
   @override
   void initState() {
     super.initState();
-    final cubit = context.read<RewardsCubit>();
-    if (!cubit.hasLoaded) {
-      cubit.loadRewards();
-    }
+    Future.microtask(() {
+      if (mounted) {
+        context.read<RewardsCubit>().loadRewards(forceRefresh: true);
+      }
+    });
   }
 
   @override
@@ -34,8 +35,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
     final featured = rewardsProvider.featuredRewardAsUiMap;
     final list = rewardsProvider.rewardsAsUiMaps;
     final tabs = rewardsProvider.availableTabs;
-    final isLoading =
-        rewardsProvider.isLoading && !rewardsProvider.hasLoaded;
+    final isLoading = rewardsProvider.isLoading;
 
     return AppScreen(
       child: Column(
@@ -45,14 +45,20 @@ class _RewardsScreenState extends State<RewardsScreen> {
             title: 'Rewards',
             trailing: AppIconButton(
               icon: Icons.account_balance_wallet_outlined,
-              onTap: () {
+              onTap: () async {
                 context.read<WalletCubit>().loadWalletInfo();
-                context.push('/wallet');
+                await context.push('/wallet');
+                if (!context.mounted) return;
+                context.read<RewardsCubit>().loadRewards(forceRefresh: true);
               },
             ),
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.purple),
+                  )
+                : RefreshIndicator(
               color: AppColors.purple,
               onRefresh: () =>
                   rewardsProvider.loadRewards(forceRefresh: true),
@@ -131,9 +137,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
 
                       const SizedBox(height: 16),
 
-                      if (isLoading)
-                        const _RewardsSkeleton()
-                      else ...[
+                      ...[
                         // Featured Reward Banner
                         if (featured != null &&
                             featured.isNotEmpty &&
@@ -454,71 +458,6 @@ class _TabChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _RewardsSkeleton extends StatelessWidget {
-  const _RewardsSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          height: 155,
-          decoration: BoxDecoration(
-            color: const Color(0xFFF0EDF7),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: AppColors.purple,
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              width: 120,
-              height: 18,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0EDF7),
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-            Container(
-              width: 60,
-              height: 18,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0EDF7),
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 0.60,
-          ),
-          itemCount: 4,
-          itemBuilder: (context, index) => Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0EDF7),
-              borderRadius: BorderRadius.circular(18),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

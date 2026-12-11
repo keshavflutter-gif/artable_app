@@ -20,10 +20,11 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future.microtask(() {
+      if (!mounted) return;
       final cubit = context.read<WalletCubit>();
-      if (!cubit.state.hasTransactionsLoaded) {
-        cubit.loadWalletTransactions();
+      if (!cubit.state.isTransactionsLoading) {
+        cubit.loadWalletTransactions(forceRefresh: true);
       }
     });
   }
@@ -97,7 +98,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                 child: RefreshIndicator(
                   onRefresh: () => cubit.loadWalletTransactions(forceRefresh: true),
                   color: const Color(0xFFFF5487),
-                  child: state.isTransactionsLoading && !state.hasTransactionsLoaded
+                  child: state.isTransactionsLoading
                       ? const Center(
                           child: CircularProgressIndicator(color: AppColors.purple),
                         )

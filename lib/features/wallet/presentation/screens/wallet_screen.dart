@@ -18,13 +18,23 @@ class WalletScreen extends StatefulWidget {
 }
 
 class _WalletScreenState extends State<WalletScreen> {
+  void _reloadWallet() {
+    if (!mounted) return;
+    final cubit = context.read<WalletCubit>();
+    if (!cubit.state.isLoading) {
+      cubit.loadWalletInfo(forceRefresh: true);
+    }
+  }
+
+  Future<void> _openTransactionHistory() async {
+    await context.push('/transaction-history');
+    _reloadWallet();
+  }
+
   @override
   void initState() {
     super.initState();
-    final cubit = context.read<WalletCubit>();
-    if (!cubit.hasLoaded) {
-      cubit.loadWalletInfo();
-    }
+    Future.microtask(_reloadWallet);
   }
 
   @override
@@ -58,6 +68,12 @@ class _WalletScreenState extends State<WalletScreen> {
                             .map((tx) => tx.toUiMap())
                             .toList()
                         : <Map<String, dynamic>>[];
+
+                if (state.isLoading) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.purple),
+                  );
+                }
 
                 return RefreshIndicator(
                   onRefresh: () => cubit.loadWalletInfo(forceRefresh: true),
@@ -221,7 +237,7 @@ class _WalletScreenState extends State<WalletScreen> {
                                   child: Material(
                                     color: Colors.transparent,
                                     child: InkWell(
-                                      onTap: () => context.push('/transaction-history'),
+                                      onTap: _openTransactionHistory,
                                       borderRadius: BorderRadius.circular(28),
                                       child: Container(
                                         decoration: BoxDecoration(
@@ -357,7 +373,7 @@ class _WalletScreenState extends State<WalletScreen> {
                                 ),
                               ),
                               GestureDetector(
-                                onTap: () => context.push('/transaction-history'),
+                                onTap: _openTransactionHistory,
                                 child: const Text(
                                   'See All',
                                   style: TextStyle(

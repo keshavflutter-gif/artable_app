@@ -20,6 +20,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   var _settings = <Map<String, dynamic>>[];
   var _masterOn = true;
   var _loading = true;
+  var _saving = false;
   SettingsRepository? _repo;
 
   SettingsRepository _repository() {
@@ -169,6 +170,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   }
 
   Future<void> _persist() async {
+    setState(() => _saving = true);
     try {
       final auth = context.read<AuthCubit>();
       final body = <String, dynamic>{
@@ -190,7 +192,11 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         sessionToken: auth.sessionToken,
         refreshToken: auth.refreshToken,
       );
-    } catch (_) {}
+    } catch (_) {} finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
   }
 
   // Map settings ID to icon background color and icon shape
@@ -248,9 +254,13 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           const AppBackHeader(title: 'Notification Settings'),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : SingleChildScrollView(
-              child: AppContent(
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF8B3DFF)),
+                  )
+                : Stack(
+                    children: [
+                      SingleChildScrollView(
+                        child: AppContent(
                 noBottomPad: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,6 +321,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           GradientSwitch(
                             value: _masterOn,
                             onChanged: (val) {
+                              if (_saving) return;
                               setState(() => _masterOn = val);
                               unawaited(_persist());
                             },
@@ -409,6 +420,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                                   enabled: _masterOn,
                                   onChanged: _masterOn
                                       ? (val) {
+                                          if (_saving) return;
                                           setState(() => item['enabled'] = val);
                                           unawaited(_persist());
                                         }
@@ -457,6 +469,19 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 ),
               ),
             ),
+                      if (_saving)
+                        const Positioned.fill(
+                          child: ColoredBox(
+                            color: Color(0x88FFFFFF),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Color(0xFF8B3DFF),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         ],
       ),

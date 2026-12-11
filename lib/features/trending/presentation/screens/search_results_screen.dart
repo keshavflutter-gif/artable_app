@@ -12,6 +12,7 @@ import 'package:artable_app/app/theme/app_text_styles.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
 import 'package:artable_app/core/widgets/app_image.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
+import 'package:artable_app/core/widgets/network_image_widget.dart';
 
 class SearchResultsScreen extends StatefulWidget {
   const SearchResultsScreen({
@@ -45,6 +46,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
   }
 
   static const _tabKeys = ['top', 'videos', 'creators', 'challenges'];
+  int _lastTabIndex = 0;
 
   @override
   void initState() {
@@ -52,7 +54,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
     _controller = TextEditingController(text: widget.query);
     _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) {
+      final idx = _tabController.index;
+      if (idx != _lastTabIndex) {
+        _lastTabIndex = idx;
         unawaited(_runSearch(_activeQuery));
       }
     });
@@ -85,7 +89,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
         sessionToken: auth.sessionToken,
         refreshToken: auth.refreshToken,
       );
-      if (!mounted || _activeQuery != q) return;
+      if (!mounted || _activeQuery != q || tab != _tabKeys[_tabController.index]) {
+        return;
+      }
       setState(() {
         _videos = (res['videos'] as List)
             .whereType<Map>()
@@ -150,6 +156,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
                     size: 20,
                   ),
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
               ),
@@ -158,20 +167,37 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
           TabBar(
             controller: _tabController,
             isScrollable: false,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             indicatorColor: AppColors.purple,
             labelColor: AppColors.purple,
             unselectedLabelColor: AppColors.textSoft,
             labelStyle: AppTextStyles.displaySemiBold14,
             tabs: const [
-              Tab(text: 'Top'),
-              Tab(text: 'Videos'),
-              Tab(text: 'Creators'),
-              Tab(text: 'Challenges'),
+              Tab(
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text('Top')),
+              ),
+              Tab(
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text('Videos')),
+              ),
+              Tab(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Creators'),
+                ),
+              ),
+              Tab(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Challenges'),
+                ),
+              ),
             ],
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.purple),
+                  )
                 : TabBarView(
               controller: _tabController,
               children: [
@@ -410,7 +436,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
               borderRadius: const BorderRadius.horizontal(
                 left: Radius.circular(11),
               ),
-              child: AppImage(
+              child: NetworkImageWidget(
                 url: c['imageUrl'] as String? ?? '',
                 width: 80,
                 height: 80,

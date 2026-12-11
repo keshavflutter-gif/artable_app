@@ -215,6 +215,15 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
             placeholder: 'Search challenges...',
             onChanged: _onSearchChanged,
           ),
+          if (!hasCategory)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
+              child: TabRow(
+                tabs: _tabLabels,
+                selectedIndex: _selectedTab,
+                onTabSelected: _onTabSelected,
+              ),
+            ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
@@ -232,14 +241,6 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: Column(
                   children: [
-                    if (!hasCategory) ...[
-                      TabRow(
-                        tabs: _tabLabels,
-                        selectedIndex: _selectedTab,
-                        onTabSelected: _onTabSelected,
-                      ),
-                      const SizedBox(height: 14),
-                    ],
                     if (isLoading)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 40),

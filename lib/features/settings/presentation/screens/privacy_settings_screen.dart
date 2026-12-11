@@ -29,6 +29,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   };
   var _privacy = Map<String, dynamic>.from(_defaultPrivacy);
   var _loading = true;
+  var _saving = false;
   /// Last values confirmed by the server. Used to revert the UI when a save fails.
   var _lastSaved = Map<String, dynamic>.from(_defaultPrivacy);
   SettingsRepository? _repo;
@@ -103,6 +104,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
   Future<void> _persist() async {
     final snapshot = Map<String, dynamic>.from(_privacy);
+    setState(() => _saving = true);
     try {
       final auth = context.read<AuthCubit>();
       final body = Map<String, dynamic>.from(snapshot);
@@ -123,10 +125,15 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       // Revert the toggle so the screen shows the value the server actually has.
       setState(() => _privacy = Map<String, dynamic>.from(_lastSaved));
       _showError("Couldn't save your privacy setting. Please try again.");
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
   void _updatePrivacy(void Function() mutate) {
+    if (_saving) return;
     setState(mutate);
     unawaited(_persist());
   }
@@ -140,9 +147,13 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
           const AppBackHeader(title: 'Privacy Settings'),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : SingleChildScrollView(
-              child: AppContent(
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF8B3DFF)),
+                  )
+                : Stack(
+                    children: [
+                      SingleChildScrollView(
+                        child: AppContent(
                 noBottomPad: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,6 +364,19 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 ),
               ),
             ),
+                      if (_saving)
+                        const Positioned.fill(
+                          child: ColoredBox(
+                            color: Color(0x88FFFFFF),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Color(0xFF8B3DFF),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         ],
       ),

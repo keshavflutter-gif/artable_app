@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:artable_app/app/routes/app_routes.dart';
 import 'package:artable_app/app/theme/app_typography.dart';
 import 'package:artable_app/core/widgets/network_image_widget.dart';
+import 'package:artable_app/features/challenges/presentation/bloc/challenges_cubit.dart';
 
 class CategoryCard extends StatelessWidget {
   const CategoryCard({
@@ -25,7 +28,20 @@ class CategoryCard extends StatelessWidget {
     final bottomInset = gridMode ? 14.0 : 11.0;
 
     return GestureDetector(
-      onTap: () => context.go('/challenges?categoryId=${category['id']}'),
+      onTap: () async {
+        final categoryId = (category['id'] ?? '').toString().trim();
+        if (categoryId.isEmpty) return;
+        final cubit = context.read<ChallengesCubit>();
+        final challenges = await cubit.loadChallengesByCategory(categoryId);
+        if (!context.mounted) return;
+        if (challenges.isNotEmpty) {
+          context.push(
+            '${AppRoutes.challengeDetail}?id=${challenges.first.id}',
+          );
+        } else {
+          context.go('${AppRoutes.challenges}?categoryId=$categoryId');
+        }
+      },
       child: Container(
         height: height,
         decoration: BoxDecoration(

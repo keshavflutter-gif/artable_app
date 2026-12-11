@@ -103,7 +103,7 @@ class _TrendingVideosScreenState extends State<TrendingVideosScreen> {
       }
     }
 
-    final isLoading = trendingProvider.isLoading && (apiVideos.isEmpty && hero == null);
+    final isLoading = trendingProvider.isLoading;
 
     // Pre-cache playable URLs (clips-aware) — raw videoUrl can be image/empty.
     final heroUrl = hero?.playableVideoUrl;
@@ -123,26 +123,28 @@ class _TrendingVideosScreenState extends State<TrendingVideosScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AppBackHeader(title: 'Trending Videos'),
+          const SizedBox(height: 6),
+          FilterPills(
+            items: trendingProvider.availableTabs,
+            selected: trendingProvider.selectedTab,
+            onSelected: (tab) => trendingProvider.selectTab(tab),
+          ),
+          const SizedBox(height: 16),
           Expanded(
-            child: RefreshIndicator(
-              color: AppColors.purple,
-              onRefresh: () =>
-                  trendingProvider.loadTrendingVideos(forceRefresh: true),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 6),
-                    FilterPills(
-                      items: trendingProvider.availableTabs,
-                      selected: trendingProvider.selectedTab,
-                      onSelected: (tab) => trendingProvider.selectTab(tab),
-                    ),
-                    const SizedBox(height: 16),
-                    if (isLoading)
-                      const _LoadingSkeleton()
-                    else ...[
+            child: isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.purple),
+                  )
+                : RefreshIndicator(
+                    color: AppColors.purple,
+                    onRefresh: () =>
+                        trendingProvider.loadTrendingVideos(forceRefresh: true),
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ...[
                       // Hero Featured Video Card
                       if (hero != null) ...[
                         Padding(
@@ -864,68 +866,6 @@ class _TrendingVideoItemCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-
-
-/// Loading skeleton placeholder
-class _LoadingSkeleton extends StatelessWidget {
-  const _LoadingSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      child: Column(
-        children: [
-          Container(
-            height: 215,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0EDF7),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Center(
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.purple,
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Container(
-                width: 160,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0EDF7),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.62,
-            ),
-            itemCount: 4,
-            itemBuilder: (context, index) => Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0EDF7),
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
