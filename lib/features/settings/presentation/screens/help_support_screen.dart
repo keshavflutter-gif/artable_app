@@ -374,51 +374,6 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-
-                    // "Submit a support request" Card
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFECE8F5), width: 1.2),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Color(0xFFF8F7FC),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.description_outlined,
-                              color: Color(0xFF8B849C),
-                              size: 18,
-                            ),
-                          ),
-                          SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              'Submit a support request',
-                              style: TextStyle(
-                                fontFamily: 'Poppins',
-                                color: Color(0xFF241E38),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: Color(0xFFB7B1C6),
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                    ),
                     const SizedBox(height: 40),
                   ],
                 ),
