@@ -106,7 +106,22 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final auth = context.read<AuthCubit>();
     if (auth.isResettingPassword) return;
 
-    final token = widget.token ?? auth.activeResetToken ?? '';
+    final token = (widget.token ?? auth.activeResetToken ?? '').trim();
+    if (token.isEmpty) {
+      const message =
+          'Reset link is missing or expired. Please request a new link from Forgot Password.';
+      setState(() {
+        _confirmHint = message;
+        _confirmHintType = FieldHintType.error;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
     debugPrint('=== SUBMITTING RESET PASSWORD WITH TOKEN: $token ===');
 
     final response = await auth.resetPassword(

@@ -24,6 +24,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   var _obscureNew = true;
   var _obscureConfirm = true;
 
+  String? _currentError;
+  String? _newError;
+  String? _confirmError;
+
   @override
   void dispose() {
     _currentPasswordController.dispose();
@@ -32,35 +36,51 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
+  void _clearFieldErrors() {
+    setState(() {
+      _currentError = null;
+      _newError = null;
+      _confirmError = null;
+    });
+  }
+
   Future<void> _updatePassword() async {
-    final currentPassword = _currentPasswordController.text.trim();
-    final newPassword = _newPasswordController.text.trim();
-    final confirmPassword = _confirmPasswordController.text.trim();
+    final currentPassword = _currentPasswordController.text;
+    final newPassword = _newPasswordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
-    if (currentPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your current password.')),
-      );
-      return;
+    String? currentErr;
+    String? newErr;
+    String? confirmErr;
+
+    if (currentPassword.trim().isEmpty) {
+      currentErr = 'Please enter your current password.';
     }
 
-    if (newPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a new password.')),
-      );
-      return;
+    if (newPassword.trim().isEmpty) {
+      newErr = 'Please enter a new password.';
+    } else if (newPassword.length < 8) {
+      newErr = 'Password must be at least 8 characters long.';
     }
 
-    if (newPassword.length < 8) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 8 characters long.')),
-      );
-      return;
+    if (confirmPassword.trim().isEmpty) {
+      confirmErr = 'Please confirm your new password.';
+    } else if (newPassword.isNotEmpty && newPassword != confirmPassword) {
+      confirmErr = 'New password and confirm password do not match.';
     }
 
-    if (newPassword != confirmPassword) {
+    setState(() {
+      _currentError = currentErr;
+      _newError = newErr;
+      _confirmError = confirmErr;
+    });
+
+    if (currentErr != null || newErr != null || confirmErr != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('New password and confirm password do not match.')),
+        SnackBar(
+          content: Text(currentErr ?? newErr ?? confirmErr!),
+          backgroundColor: Colors.redAccent,
+        ),
       );
       return;
     }
@@ -79,6 +99,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _currentPasswordController.clear();
       _newPasswordController.clear();
       _confirmPasswordController.clear();
+      _clearFieldErrors();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Password updated successfully!'),
@@ -88,14 +109,36 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) context.pop();
       });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Failed to update password. Please try again.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      return;
     }
+
+    final apiMsg =
+        auth.errorMessage ?? 'Failed to update password. Please try again.';
+    final lower = apiMsg.toLowerCase();
+
+    setState(() {
+      if (lower.contains('old password') ||
+          lower.contains('current password') ||
+          lower.contains('incorrect password') ||
+          lower.contains('wrong password')) {
+        _currentError = apiMsg;
+        _newError = null;
+        _confirmError = null;
+      } else if (lower.contains('new password')) {
+        _newError = apiMsg;
+        _currentError = null;
+        _confirmError = null;
+      } else {
+        _confirmError = apiMsg;
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(apiMsg),
+        backgroundColor: Colors.redAccent,
+      ),
+    );
   }
 
   @override
@@ -111,19 +154,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           const AppBackHeader(title: 'Change Password'),
           Expanded(
             child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
               child: AppContent(
                 noBottomPad: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 12),
-                    // Security Banner Card
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFBF9FF),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFECE8F5), width: 1.2),
+                        border: Border.all(
+                          color: const Color(0xFFECE8F5),
+                          width: 1.2,
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -173,40 +224,59 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Current Password
                     _buildFieldLabel('CURRENT PASSWORD'),
                     const SizedBox(height: 6),
                     _buildPasswordField(
                       controller: _currentPasswordController,
                       hint: 'Enter current password',
                       obscure: _obscureCurrent,
-                      onToggle: () => setState(() => _obscureCurrent = !_obscureCurrent),
+                      hasError: _currentError != null,
+                      onToggle: () =>
+                          setState(() => _obscureCurrent = !_obscureCurrent),
+                      onChanged: (_) {
+                        if (_currentError != null) {
+                          setState(() => _currentError = null);
+                        }
+                      },
                     ),
+                    if (_currentError != null) _buildInlineError(_currentError!),
                     const SizedBox(height: 16),
 
-                    // New Password
                     _buildFieldLabel('NEW PASSWORD'),
                     const SizedBox(height: 6),
                     _buildPasswordField(
                       controller: _newPasswordController,
                       hint: 'Enter new password',
                       obscure: _obscureNew,
+                      hasError: _newError != null,
                       onToggle: () => setState(() => _obscureNew = !_obscureNew),
+                      onChanged: (_) {
+                        if (_newError != null) {
+                          setState(() => _newError = null);
+                        }
+                      },
                     ),
+                    if (_newError != null) _buildInlineError(_newError!),
                     const SizedBox(height: 16),
 
-                    // Confirm New Password
                     _buildFieldLabel('CONFIRM NEW PASSWORD'),
                     const SizedBox(height: 6),
                     _buildPasswordField(
                       controller: _confirmPasswordController,
                       hint: 'Re-enter new password',
                       obscure: _obscureConfirm,
-                      onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                      hasError: _confirmError != null,
+                      onToggle: () =>
+                          setState(() => _obscureConfirm = !_obscureConfirm),
+                      onChanged: (_) {
+                        if (_confirmError != null) {
+                          setState(() => _confirmError = null);
+                        }
+                      },
                     ),
+                    if (_confirmError != null) _buildInlineError(_confirmError!),
                     const SizedBox(height: 24),
 
-                    // Password Rules Section
                     const Text(
                       'PASSWORD RULES',
                       style: TextStyle(
@@ -223,11 +293,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     _buildRuleItem('Use letters and numbers'),
                     const SizedBox(height: 8),
                     _buildRuleItem('Avoid common passwords'),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 32),
 
-                    const SizedBox(height: 8),
-
-                    // Update Password Button
                     Container(
                       height: 54,
                       decoration: BoxDecoration(
@@ -293,21 +360,42 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
+  Widget _buildInlineError(String message) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, left: 4),
+      child: Text(
+        message,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12,
+          color: Color(0xFFFF3D77),
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
   Widget _buildPasswordField({
     required TextEditingController controller,
     required String hint,
     required bool obscure,
     required VoidCallback onToggle,
+    required ValueChanged<String> onChanged,
+    bool hasError = false,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFF8F7FC),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFECE8F5), width: 1.2),
+        border: Border.all(
+          color: hasError ? const Color(0xFFFF3D77) : const Color(0xFFECE8F5),
+          width: hasError ? 1.5 : 1.2,
+        ),
       ),
       child: TextField(
         controller: controller,
         obscureText: obscure,
+        onChanged: onChanged,
         cursorColor: const Color(0xFF8B3DFF),
         style: const TextStyle(
           fontFamily: 'Inter',
@@ -324,7 +412,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             color: Color(0xFFB7B1C6),
             fontWeight: FontWeight.w400,
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,

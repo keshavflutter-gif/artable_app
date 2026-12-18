@@ -45,7 +45,10 @@ class AuthStorageService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_sessionTokenKey, sessionToken);
-    if (refreshToken != null && refreshToken.isNotEmpty) {
+    // Never replace the long-lived refresh JWT with the short-lived access token.
+    if (refreshToken != null &&
+        refreshToken.isNotEmpty &&
+        refreshToken != sessionToken) {
       await prefs.setString(_refreshTokenKey, refreshToken);
     }
   }

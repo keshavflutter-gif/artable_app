@@ -15,6 +15,7 @@ import 'package:artable_app/features/referral/data/referral_storage.dart';
 /// - `/video/:id` → Full Reel feed for that video
 /// - `/invite/:code` → signup / home with referral code (existing)
 /// - `/profile/:id` → public profile
+/// - `/reset-password?token=...` → password reset form
 abstract final class DeepLinkService {
   DeepLinkService._();
 
@@ -103,6 +104,15 @@ abstract final class DeepLinkService {
       return _openProfile(profileId, fromColdStart: fromColdStart, forceNavigate: forceNavigate);
     }
 
+    final resetToken = _extractResetToken(normalized);
+    if (resetToken != null) {
+      return _openResetPassword(
+        resetToken,
+        fromColdStart: fromColdStart,
+        forceNavigate: forceNavigate,
+      );
+    }
+
     return false;
   }
 
@@ -149,16 +159,42 @@ abstract final class DeepLinkService {
     return true;
   }
 
+  static Future<bool> _openResetPassword(
+    String token, {
+    required bool fromColdStart,
+    required bool forceNavigate,
+  }) async {
+    final target =
+        '${AppRoutes.resetPassword}?token=${Uri.encodeComponent(token)}';
+    if (forceNavigate || !fromColdStart) {
+      appRouter.go(target);
+      return true;
+    }
+    await DeepLinkStorage.savePendingUri(
+      'https://artable.app/reset-password?token=${Uri.encodeComponent(token)}',
+    );
+    return true;
+  }
+
   static Uri? _normalize(Uri uri) {
     if (uri.scheme == 'artable') {
       // artable://video/ID  or  artable://artable.app/video/ID
       final host = uri.host.toLowerCase();
-      if (host == 'video' || host == 'invite' || host == 'profile') {
+      if (host == 'video' ||
+          host == 'invite' ||
+          host == 'profile' ||
+          host == 'reset-password' ||
+          host == 'reset') {
         final id = uri.pathSegments.isNotEmpty
             ? uri.pathSegments.first
             : (uri.path.startsWith('/') ? uri.path.substring(1) : uri.path);
         if (id.trim().isEmpty && uri.pathSegments.isEmpty) {
-          return Uri(scheme: 'https', host: 'artable.app', path: '/$host');
+          return Uri(
+            scheme: 'https',
+            host: 'artable.app',
+            path: '/$host',
+            query: uri.hasQuery ? uri.query : null,
+          );
         }
         final cleanId = id.trim().isNotEmpty
             ? id.trim()
@@ -167,6 +203,7 @@ abstract final class DeepLinkService {
           scheme: 'https',
           host: 'artable.app',
           path: '/$host/${cleanId.isNotEmpty ? cleanId : uri.pathSegments.join('/')}',
+          query: uri.hasQuery ? uri.query : null,
         );
       }
       if (host == 'artable.app' || host.isEmpty) {
@@ -181,8 +218,27 @@ abstract final class DeepLinkService {
 
     if (uri.scheme == 'https' || uri.scheme == 'http') {
       final host = uri.host.toLowerCase();
-      if (host == 'artable.app' || host == 'www.artable.app') {
+      if (host == 'artable.app' ||
+          host == 'www.artable.app' ||
+          host == 'app.artablestudio.com') {
         return uri;
+      }
+    }
+    return null;
+  }
+
+  static String? _extractResetToken(Uri uri) {
+    final q = uri.queryParameters['token'] ??
+        uri.queryParameters['resetToken'] ??
+        uri.queryParameters['reset_token'];
+    if (q != null && q.trim().isNotEmpty) return q.trim();
+
+    final segments = uri.pathSegments.where((s) => s.trim().isNotEmpty).toList();
+    if (segments.isEmpty) return null;
+    final first = segments.first.toLowerCase();
+    if (first == 'reset-password' || first == 'reset') {
+      if (segments.length >= 2 && segments[1].trim().isNotEmpty) {
+        return segments[1].trim();
       }
     }
     return null;

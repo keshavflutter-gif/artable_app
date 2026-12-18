@@ -234,24 +234,37 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       _ => AppRoutes.signup,
     };
 
+    final screenSize = MediaQuery.sizeOf(context);
+
     return Scaffold(
       backgroundColor: Colors.white,
+      // Keep watercolor background fixed when the keyboard opens.
+      resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Full-bleed background watercolor frame asset matching Figma
-          Image.asset(
-            'assets/bg-frame-1.png',
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            alignment: Alignment.topCenter,
+          // 1. Full-bleed background pinned to screen size (ignores keyboard inset)
+          Positioned(
+            top: 0,
+            left: 0,
+            width: screenSize.width,
+            height: screenSize.height,
+            child: Image.asset(
+              'assets/bg-frame-1.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            ),
           ),
 
           // 2. Main OTP Content inside SingleChildScrollView
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                0,
+                24,
+                24 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
               child: Column(
                 children: [
                   const SizedBox(height: 8),

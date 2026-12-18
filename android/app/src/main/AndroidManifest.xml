@@ -75,6 +75,14 @@
                     android:pathPrefix="/profile" />
                 <data
                     android:scheme="https"
+                    android:host="artable.app"
+                    android:pathPrefix="/reset-password" />
+                <data
+                    android:scheme="https"
+                    android:host="artable.app"
+                    android:pathPrefix="/reset" />
+                <data
+                    android:scheme="https"
                     android:host="www.artable.app"
                     android:pathPrefix="/video" />
                 <data
@@ -85,6 +93,14 @@
                     android:scheme="https"
                     android:host="www.artable.app"
                     android:pathPrefix="/profile" />
+                <data
+                    android:scheme="https"
+                    android:host="www.artable.app"
+                    android:pathPrefix="/reset-password" />
+                <data
+                    android:scheme="https"
+                    android:host="www.artable.app"
+                    android:pathPrefix="/reset" />
             </intent-filter>
             <!-- Custom scheme fallback: artable://video/ID -->
             <intent-filter>
@@ -94,6 +110,8 @@
                 <data android:scheme="artable" android:host="video" />
                 <data android:scheme="artable" android:host="invite" />
                 <data android:scheme="artable" android:host="profile" />
+                <data android:scheme="artable" android:host="reset-password" />
+                <data android:scheme="artable" android:host="reset" />
                 <data android:scheme="artable" android:host="artable.app" />
             </intent-filter>
         </activity>

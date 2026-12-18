@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:artable_app/app/theme/app_colors.dart';
-import 'bg_decoration.dart';
 
 /// Scaffold matching .app-screen + .screen-scroll from style.css
 class AppScreen extends StatelessWidget {
@@ -24,28 +23,45 @@ class AppScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final scrollPadding = padding.copyWith(
+      bottom: padding.bottom + keyboardInset,
+    );
+
     Widget content;
     if (centerContent) {
       content = Padding(
-        padding: padding,
+        padding: scrollPadding,
         child: Center(child: child),
       );
     } else if (scrollable) {
       content = SingleChildScrollView(
-        padding: padding,
+        padding: scrollPadding,
         child: child,
       );
     } else {
-      content = Padding(padding: padding, child: child);
+      content = Padding(padding: scrollPadding, child: child);
     }
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      // Keep watercolor background fixed when the keyboard opens.
       resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          BgDecoration(assetName: bgAsset),
+          Positioned(
+            top: 0,
+            left: 0,
+            width: screenSize.width,
+            height: screenSize.height,
+            child: Image.asset(
+              bgAsset,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            ),
+          ),
           SafeArea(child: content),
           if (bottomOverlay != null) bottomOverlay!,
         ],

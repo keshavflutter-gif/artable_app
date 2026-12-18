@@ -88,15 +88,17 @@ class _SongTrimmerSheetState extends State<SongTrimmerSheet> {
     final videoDuration = studio.playbackDurationSeconds > 0
         ? studio.playbackDurationSeconds
         : studio.effectiveVideoDuration;
-    _startSeconds =
-        widget.initialStartSeconds.clamp(0.0, widget.track.duration - 1.0);
+    // Library tracks may report duration 0 — never call clamp with lower > upper.
+    final trackDuration =
+        widget.track.duration > 0 ? widget.track.duration : 180.0;
+    final maxStart = trackDuration > 1 ? trackDuration - 1.0 : trackDuration;
+    _startSeconds = widget.initialStartSeconds.clamp(0.0, maxStart);
     if (widget.initialCropDuration > 0 && widget.initialCropDuration != 30.0) {
-      _cropDuration =
-          widget.initialCropDuration.clamp(1.0, widget.track.duration);
+      _cropDuration = widget.initialCropDuration.clamp(1.0, trackDuration);
     } else if (videoDuration > 0) {
-      _cropDuration = videoDuration.clamp(1.0, widget.track.duration);
+      _cropDuration = videoDuration.clamp(1.0, trackDuration);
     } else {
-      _cropDuration = 30.0.clamp(1.0, widget.track.duration);
+      _cropDuration = 30.0.clamp(1.0, trackDuration);
     }
     _initAudioPlayer();
   }

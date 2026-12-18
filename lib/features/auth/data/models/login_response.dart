@@ -33,13 +33,16 @@ class LoginResponse {
         json['access_token']?.toString() ??
         '';
 
+    // Do NOT fall back to [sessionToken]. generate-session often returns only a
+    // new access token; treating that as refresh would wipe the 30-day refresh
+    // JWT and force logout on the next app reopen after access expiry (~2h).
     final refreshToken = payload['refreshToken']?.toString() ??
         payload['refresh_token']?.toString() ??
         tokensMap?['refreshToken']?.toString() ??
         tokensMap?['refresh_token']?.toString() ??
         json['refreshToken']?.toString() ??
         json['refresh_token']?.toString() ??
-        sessionToken;
+        '';
 
     UserInfo extracted = UserInfo.fromApiResponse(json);
 

@@ -172,6 +172,7 @@ class AppScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         bottom: effectiveBottomNav == null,
         child: Column(

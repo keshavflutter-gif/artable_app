@@ -137,11 +137,17 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
       );
 
       final converted = items.map((m) {
+        // Prefix ids so library tracks never collide with FreeToUse catalog ids.
+        // Default duration when API omits it — duration 0 crashes selection/clamp.
+        final rawId = m.id.trim();
+        final id = rawId.isEmpty
+            ? 'lib_${m.title.hashCode}'
+            : (rawId.startsWith('lib_') ? rawId : 'lib_$rawId');
         return FreeToUseTrack(
-          id: m.id,
+          id: id,
           title: m.title,
           artist: m.artist,
-          duration: m.duration,
+          duration: m.duration > 0 ? m.duration : 180.0,
           coverUrl: m.coverUrl,
           audioUrl: m.audioUrl,
           waveform: m.waveform,
@@ -232,6 +238,18 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
   }
 
   Future<void> _openTrimmer(FreeToUseTrack track) async {
+    final audioUrl = track.audioUrl.trim();
+    if (audioUrl.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Audio is not available for this track.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
     try {
       await _audioPlayer?.stop();
     } catch (_) {}
@@ -244,16 +262,40 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
     final isCurrentTrack = studio.selectedTrack?.id == track.id;
     // Apply immediately so music sticks even if the trimmer is dismissed.
     // Always re-apply when switching tracks so service invalidates cleanly.
-    studio.setSelectedTrack(
-      track,
-      start: isCurrentTrack ? studio.musicStartSeconds : 0.0,
-      duration: isCurrentTrack
-          ? studio.musicCropDuration
-          : studio.playbackDurationSeconds,
-    );
+    try {
+      studio.setSelectedTrack(
+        track,
+        start: isCurrentTrack ? studio.musicStartSeconds : 0.0,
+        duration: isCurrentTrack
+            ? studio.musicCropDuration
+            : studio.playbackDurationSeconds,
+      );
+    } catch (e) {
+      debugPrint('setSelectedTrack failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not select "${track.title}". Please try again.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     SongTrimmerSheet.show(
       context,
-      track: track,
+      track: track.duration > 0
+          ? track
+          : FreeToUseTrack(
+              id: track.id,
+              title: track.title,
+              artist: track.artist,
+              duration: 180.0,
+              coverUrl: track.coverUrl,
+              audioUrl: track.audioUrl,
+              waveform: track.waveform,
+              category: track.category,
+            ),
       initialStart: isCurrentTrack ? studio.musicStartSeconds : 0.0,
       initialDuration: isCurrentTrack
           ? studio.musicCropDuration
@@ -529,6 +571,7 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
                                       });
                                     },
                                     onUse: () => _openTrimmer(t),
+                                    onSelect: () => _openTrimmer(t),
                                   );
                                 },
                                 childCount: filtered.length,
@@ -755,6 +798,7 @@ class _TrackCard extends StatelessWidget {
     required this.onPlay,
     required this.onLike,
     required this.onUse,
+    required this.onSelect,
   });
 
   final FreeToUseTrack track;
@@ -764,110 +808,119 @@ class _TrackCard extends StatelessWidget {
   final VoidCallback onPlay;
   final VoidCallback onLike;
   final VoidCallback onUse;
+  final VoidCallback onSelect;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onSelect,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: selected ? AppColors.purple : const Color(0xFFF1ECFA),
-          width: selected ? 1.8 : 1.0,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? AppColors.purple : const Color(0xFFF1ECFA),
+              width: selected ? 1.8 : 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AppNetworkImage(
+                  url: track.coverUrl,
+                  width: 44,
+                  height: 44,
+                  alt: track.title,
+                ),
+              ),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: onPlay,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF6F2FC),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    playing ? Icons.pause : Icons.play_arrow,
+                    size: 16,
+                    color: AppColors.purple,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      track.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: Color(0xFF1E1633),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${track.artist} · ${track.formattedDuration}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF9B90B2),
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: onLike,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(
+                    liked ? Icons.favorite : Icons.favorite_border,
+                    size: 18,
+                    color: liked ? AppColors.pink : const Color(0xFFC0B5D7),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: onUse,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                  decoration: BoxDecoration(
+                    gradient: selected ? null : AppGradients.button,
+                    color: selected ? const Color(0xFFE9E4F7) : null,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    selected ? 'Selected' : 'Use',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? AppColors.purple : Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: AppNetworkImage(
-              url: track.coverUrl,
-              width: 44,
-              height: 44,
-              alt: track.title,
-            ),
-          ),
-          const SizedBox(width: 10),
-          GestureDetector(
-            onTap: onPlay,
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: Color(0xFFF6F2FC),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                playing ? Icons.pause : Icons.play_arrow,
-                size: 16,
-                color: AppColors.purple,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  track.title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: Color(0xFF1E1633),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${track.artist} · ${track.formattedDuration}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF9B90B2),
-                    fontWeight: FontWeight.w500,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          GestureDetector(
-            onTap: onLike,
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Icon(
-                liked ? Icons.favorite : Icons.favorite_border,
-                size: 18,
-                color: liked ? AppColors.pink : const Color(0xFFC0B5D7),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          GestureDetector(
-            onTap: onUse,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: selected ? null : AppGradients.button,
-                color: selected ? const Color(0xFFE9E4F7) : null,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                selected ? 'Selected' : 'Use',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.purple : Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

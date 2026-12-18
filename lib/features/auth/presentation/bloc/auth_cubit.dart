@@ -100,11 +100,14 @@ class AuthCubit extends Cubit<AuthState> {
     required String sessionToken,
     String? refreshToken,
   }) {
+    final nextRefresh = (refreshToken != null &&
+            refreshToken.isNotEmpty &&
+            refreshToken != sessionToken)
+        ? refreshToken
+        : state.refreshToken;
     emit(state.copyWith(
       sessionToken: sessionToken,
-      refreshToken: (refreshToken != null && refreshToken.isNotEmpty)
-          ? refreshToken
-          : state.refreshToken,
+      refreshToken: nextRefresh,
     ));
   }
 
@@ -268,12 +271,36 @@ class AuthCubit extends Cubit<AuthState> {
       _applyStoredProfileDetailsToMap(updatedUser, storedSession.profileDetails);
       updatedUser['isLoggedIn'] = true;
 
+      final storedRefresh = storedSession.refreshToken;
+      final hasDurableRefresh = storedRefresh.isNotEmpty &&
+          storedRefresh != 'design_preview' &&
+          storedRefresh != storedSession.sessionToken;
+
+      // Older builds could overwrite refresh with the short-lived access JWT.
+      // That session cannot survive access expiry — clear it so login is honest.
+      if (!hasDurableRefresh) {
+        debugPrint(
+          '[AUTH_CUBIT] Stored refresh token missing/corrupt. Clearing session.',
+        );
+        await _authRepository.clearStoredSession();
+        AuthGate.instance.markInitialized(isLoggedIn: false);
+        return;
+      }
+
       emit(state.copyWith(
         sessionToken: storedSession.sessionToken,
-        refreshToken: storedSession.refreshToken,
+        refreshToken: storedRefresh,
         userId: storedSession.userId,
         currentUser: updatedUser,
       ));
+
+      // Access JWT ~2h; refresh ~30d. Renew access before home APIs run.
+      final freshAccess = await _authRepository.ensureValidSession();
+      if (freshAccess != null &&
+          freshAccess.isNotEmpty &&
+          freshAccess != storedSession.sessionToken) {
+        emit(state.copyWith(sessionToken: freshAccess));
+      }
 
       AuthGate.instance.markInitialized(isLoggedIn: true);
 
@@ -908,9 +935,7 @@ class AuthCubit extends Cubit<AuthState> {
           emit(state.copyWith(
             isVerifyingOtp: false,
             sessionToken: response.sessionToken,
-            refreshToken: response.refreshToken.isNotEmpty
-                ? response.refreshToken
-                : response.sessionToken,
+            refreshToken: response.refreshToken,
             userId: updatedUid,
             currentUser: updatedUser,
             lastRegisteredFullName: registeredName,
@@ -1550,6 +1575,15 @@ class AuthCubit extends Cubit<AuthState> {
     emit(state.copyWith(isChangingPassword: true, clearError: true));
 
     try {
+      if ((state.sessionToken == null || state.sessionToken!.isEmpty) &&
+          (state.refreshToken == null || state.refreshToken!.isEmpty)) {
+        emit(state.copyWith(
+          isChangingPassword: false,
+          errorMessage: 'Please log in again to change your password.',
+        ));
+        return false;
+      }
+
       final response = await _authRepository.changePassword(
         request: ChangePasswordRequest(
           currentPassword: currentPassword,
@@ -1559,9 +1593,20 @@ class AuthCubit extends Cubit<AuthState> {
         refreshToken: state.refreshToken ?? '',
       );
 
-      emit(state.copyWith(isChangingPassword: false));
-      return response.success;
+      if (!response.success) {
+        emit(state.copyWith(
+          isChangingPassword: false,
+          errorMessage: response.message.isNotEmpty
+              ? response.message
+              : 'Failed to update password. Please try again.',
+        ));
+        return false;
+      }
+
+      emit(state.copyWith(isChangingPassword: false, clearError: true));
+      return true;
     } on ApiException catch (e) {
+      // Keep the user logged in for wrong-password / validation errors.
       emit(state.copyWith(isChangingPassword: false, errorMessage: e.message));
       return false;
     } catch (_) {

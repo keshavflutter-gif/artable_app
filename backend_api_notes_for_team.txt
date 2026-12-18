@@ -1,0 +1,137 @@
+Artable Mobile App — API notes for Backend Team
+================================================
+Date: 18 Dec 2026
+App package: com.artable
+Base URL: https://app.artablestudio.com
+
+Please review the items below. Items 2 and 3 need backend changes.
+Item 1 is already handled on the app if the contract below is followed.
+
+
+------------------------------------------------
+1) Resend OTP — POST /auth/resend-otp
+------------------------------------------------
+Status: App fixed. Please confirm backend behavior stays as documented.
+
+Channel must be ONLY:
+  - EMAIL
+  - PHONE
+(Do NOT use SMS.)
+
+For PHONE channel, phoneNumber is REQUIRED.
+Email alone for PHONE returns:
+  "email or phoneNumber is required"
+
+PHONE example:
+{
+  "userId": "...",
+  "phoneNumber": "+919XXXXXXXXX",
+  "channel": "PHONE"
+}
+
+EMAIL example:
+{
+  "userId": "...",
+  "email": "user@example.com",
+  "channel": "EMAIL"
+}
+
+Notes:
+- Empty email with PHONE can also fail with "invalid email format".
+- Prefer sending phoneNumber only for PHONE (email optional).
+- 10-digit Indian numbers and +91 format both work.
+
+
+------------------------------------------------
+2) Forgot / Reset password — email link format
+------------------------------------------------
+Status: BACKEND ACTION NEEDED
+
+App no longer opens Reset Password screen without a token.
+(Previously it opened the form right after "Send reset link", which caused
+"Invalid link" / forbidden-token style errors.)
+
+The reset email link MUST include the token, for example:
+
+  https://artable.app/reset-password?token=XXXX
+  or
+  https://app.artablestudio.com/reset-password?token=XXXX
+
+Also acceptable:
+  ?resetToken=XXXX
+  /reset-password/XXXX
+  /reset?token=XXXX
+
+Without token, API correctly returns:
+  {"success":false,"message":"Invalid link"}
+
+App deep-link support added for:
+  - https://artable.app/reset-password?token=...
+  - https://artable.app/reset?token=...
+  - https://app.artablestudio.com/... (same paths)
+  - artable://reset-password?token=...
+
+
+------------------------------------------------
+3) Change password — POST /user/change-password
+------------------------------------------------
+Status: OPTIONAL BACKEND IMPROVEMENT (recommended)
+
+Working request body:
+{
+  "currentPassword": "...",
+  "newPassword": "..."
+}
+
+Success:
+  HTTP 200
+  {"success":true,"message":"Password Updated successfully"}
+
+Wrong current password (current behavior):
+  HTTP 401
+  {"success":false,"message":"Invalid Old Password","details":{"path":"oldPassword"}}
+
+Problem:
+  HTTP 401 looks like a session/JWT failure to clients and can trigger
+  logout / "invalid token" UX.
+
+Request:
+  Please return HTTP 400 (or 422) for wrong old/current password.
+  Keep HTTP 401 only for missing/invalid/expired JWT.
+
+
+------------------------------------------------
+4) Membership plans path (FYI)
+------------------------------------------------
+Correct path used by app:
+  GET /app/membership/plans
+
+Wrong path (404):
+  GET /membership/plans
+
+
+------------------------------------------------
+Related endpoints checked (working)
+------------------------------------------------
+POST /auth/register
+POST /auth/verify-otp
+POST /auth/resend-otp   (with phoneNumber + PHONE)
+POST /auth/login
+POST /auth/forgot-password
+POST /auth/reset-password
+POST /auth/reset-password/token-verify
+POST /user/change-password
+GET  /app/home
+GET  /app/membership/plans
+GET  /app/categories
+GET  /app/challenges
+GET  /app/rewards
+GET  /app/videos/trending
+GET  /app/leaderboard
+
+
+------------------------------------------------
+Contact / app side
+------------------------------------------------
+If email reset link domain/path is different from the examples above,
+please share the exact URL format so the app deep-link config can match.

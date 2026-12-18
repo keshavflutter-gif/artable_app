@@ -48,6 +48,9 @@ class ApiClient {
 
   Future<String?>? _refreshInProgress;
 
+  /// Last [generate-session] outcome — used to avoid logging out on network blips.
+  _SessionRefreshOutcome _lastRefreshOutcome = _SessionRefreshOutcome.none;
+
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, String>? headers,
@@ -263,7 +266,11 @@ class ApiClient {
       )) {
         final newSessionToken = await _refreshSessionToken();
         if (newSessionToken == null || newSessionToken.isEmpty) {
-          await sessionCallbacks!.onRefreshFailed();
+          // Only force logout when the refresh token itself was rejected.
+          // Network / server errors must not clear a still-valid local session.
+          if (_lastRefreshOutcome == _SessionRefreshOutcome.unauthorized) {
+            await sessionCallbacks!.onRefreshFailed();
+          }
           return _decodeResponse(response);
         }
 
@@ -343,9 +350,31 @@ class ApiClient {
   }
 
   bool _isInvalidTokenResponse(int statusCode, String? responseBody) {
-    if (statusCode == 401) return true;
-    if (statusCode != 403) return false;
+    if (statusCode != 401 && statusCode != 403) return false;
     final body = (responseBody ?? '').toLowerCase();
+
+    // Business validation errors can also be 401 (e.g. change-password with a
+    // wrong current password returns "Invalid Old Password"). Those must NOT
+    // trigger session refresh / forced logout.
+    if (body.contains('invalid old password') ||
+        body.contains('old password') ||
+        body.contains('current password') ||
+        body.contains('incorrect password') ||
+        body.contains('wrong password')) {
+      return false;
+    }
+
+    if (statusCode == 401) {
+      if (body.isEmpty) return true;
+      return body.contains('invalid token') ||
+          body.contains('token expired') ||
+          body.contains('expired token') ||
+          body.contains('jwt') ||
+          body.contains('unauthorized') ||
+          body.contains('no token') ||
+          body.contains('authentication');
+    }
+
     return body.contains('invalid token') ||
         body.contains('token expired') ||
         body.contains('expired token') ||
@@ -386,14 +415,40 @@ class ApiClient {
     });
   }
 
+  /// Refreshes the access JWT when expired so cold starts keep the user on home.
+  Future<String?> ensureValidSession() async {
+    if (sessionCallbacks == null) return null;
+    final token = await sessionCallbacks!.getSessionToken();
+    if (token == null || token.isEmpty || token == 'design_preview') {
+      return token;
+    }
+    if (!_isJwtExpired(token)) return token;
+    return _refreshSessionToken();
+  }
+
   Future<String?> _performSessionRefresh() async {
     final callbacks = sessionCallbacks;
-    if (callbacks == null) return null;
+    if (callbacks == null) {
+      _lastRefreshOutcome = _SessionRefreshOutcome.invalidResponse;
+      return null;
+    }
 
     final sessionToken = await callbacks.getSessionToken();
     final refreshToken = await callbacks.getRefreshToken();
-    if (refreshToken == null || refreshToken.isEmpty || refreshToken == 'design_preview') {
+    if (refreshToken == null ||
+        refreshToken.isEmpty ||
+        refreshToken == 'design_preview') {
       debugPrint('[SESSION_REFRESH] No valid refreshToken available in storage.');
+      _lastRefreshOutcome = _SessionRefreshOutcome.unauthorized;
+      return null;
+    }
+
+    // Access token reused as refresh (legacy bug) cannot renew the session.
+    if (refreshToken == sessionToken || _isJwtExpired(refreshToken)) {
+      debugPrint(
+        '[SESSION_REFRESH] Refresh token missing/expired/corrupt. Re-login required.',
+      );
+      _lastRefreshOutcome = _SessionRefreshOutcome.unauthorized;
       return null;
     }
 
@@ -401,7 +456,8 @@ class ApiClient {
     final accessToken = sessionToken?.trim();
     final refreshHeaders = {
       'Content-Type': 'application/json',
-      // Do not send an expired access token — backend returns 403 Invalid token.
+      // Prefer Refresh-Token; Authorization is optional. Sending a still-valid
+      // access token is fine; expired access is omitted (Refresh-Token alone works).
       if (accessToken != null &&
           accessToken.isNotEmpty &&
           !_isJwtExpired(accessToken))
@@ -418,45 +474,78 @@ class ApiClient {
     debugPrint('URL: $uri');
     debugPrint('Headers: $refreshHeaders');
 
-    final response = await _client.post(
-      uri,
-      headers: refreshHeaders,
-      body: refreshBody,
-    );
+    try {
+      final response = await _client.post(
+        uri,
+        headers: refreshHeaders,
+        body: refreshBody,
+      );
 
-    debugPrint('=== GENERATE SESSION (TOKEN REFRESH) RESPONSE ===');
-    debugPrint('Status Code: ${response.statusCode}');
-    debugPrint('Response: ${response.body}');
+      debugPrint('=== GENERATE SESSION (TOKEN REFRESH) RESPONSE ===');
+      debugPrint('Status Code: ${response.statusCode}');
+      debugPrint('Response: ${response.body}');
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      debugPrint('[SESSION_REFRESH] Generate-session returned HTTP ${response.statusCode}');
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint(
+          '[SESSION_REFRESH] Generate-session returned HTTP ${response.statusCode}',
+        );
+        _lastRefreshOutcome = (response.statusCode == 401 ||
+                response.statusCode == 403)
+            ? _SessionRefreshOutcome.unauthorized
+            : _SessionRefreshOutcome.invalidResponse;
+        return null;
+      }
+
+      Map<String, dynamic>? decoded;
+      if (response.body.isNotEmpty) {
+        final raw = jsonDecode(response.body);
+        if (raw is Map<String, dynamic>) {
+          decoded = raw;
+        } else if (raw is Map) {
+          decoded = Map<String, dynamic>.from(raw);
+        }
+      }
+
+      if (decoded == null) {
+        _lastRefreshOutcome = _SessionRefreshOutcome.invalidResponse;
+        return null;
+      }
+
+      final sessionResponse = LoginResponse.fromJson(decoded);
+      if (sessionResponse.sessionToken.isEmpty) {
+        _lastRefreshOutcome = _SessionRefreshOutcome.invalidResponse;
+        return null;
+      }
+
+      final incomingRefresh = sessionResponse.refreshToken.trim();
+      final shouldPersistRefresh = incomingRefresh.isNotEmpty &&
+          incomingRefresh != sessionResponse.sessionToken;
+
+      await callbacks.updateSessionTokens(
+        sessionToken: sessionResponse.sessionToken,
+        refreshToken: shouldPersistRefresh ? incomingRefresh : null,
+      );
+
+      _lastRefreshOutcome = _SessionRefreshOutcome.success;
+      debugPrint('[SESSION_REFRESH] Tokens refreshed successfully!');
+      return sessionResponse.sessionToken;
+    } on TimeoutException catch (e) {
+      debugPrint('[SESSION_REFRESH] Timeout: $e');
+      _lastRefreshOutcome = _SessionRefreshOutcome.network;
+      return null;
+    } on SocketException catch (e) {
+      debugPrint('[SESSION_REFRESH] Socket error: $e');
+      _lastRefreshOutcome = _SessionRefreshOutcome.network;
+      return null;
+    } on http.ClientException catch (e) {
+      debugPrint('[SESSION_REFRESH] Client error: $e');
+      _lastRefreshOutcome = _SessionRefreshOutcome.network;
+      return null;
+    } catch (e) {
+      debugPrint('[SESSION_REFRESH] Unexpected error: $e');
+      _lastRefreshOutcome = _SessionRefreshOutcome.network;
       return null;
     }
-
-    Map<String, dynamic>? decoded;
-    if (response.body.isNotEmpty) {
-      final raw = jsonDecode(response.body);
-      if (raw is Map<String, dynamic>) {
-        decoded = raw;
-      } else if (raw is Map) {
-        decoded = Map<String, dynamic>.from(raw);
-      }
-    }
-
-    if (decoded == null) return null;
-
-    final sessionResponse = LoginResponse.fromJson(decoded);
-    if (sessionResponse.sessionToken.isEmpty) return null;
-
-    await callbacks.updateSessionTokens(
-      sessionToken: sessionResponse.sessionToken,
-      refreshToken: sessionResponse.refreshToken.isNotEmpty
-          ? sessionResponse.refreshToken
-          : null,
-    );
-
-    debugPrint('[SESSION_REFRESH] Tokens refreshed successfully!');
-    return sessionResponse.sessionToken;
   }
 
   void _logRequest({
@@ -1139,4 +1228,12 @@ class ApiClient {
 
     return null;
   }
+}
+
+enum _SessionRefreshOutcome {
+  none,
+  success,
+  network,
+  unauthorized,
+  invalidResponse,
 }

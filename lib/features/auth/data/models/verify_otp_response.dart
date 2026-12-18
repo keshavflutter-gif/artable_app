@@ -18,7 +18,10 @@ class VerifyOtpResponse {
   final String refreshToken;
   final UserInfo? userInfo;
 
-  bool get hasSession => sessionToken.trim().isNotEmpty;
+  bool get hasSession =>
+      sessionToken.trim().isNotEmpty &&
+      refreshToken.trim().isNotEmpty &&
+      refreshToken != sessionToken;
 
   factory VerifyOtpResponse.fromJson(Map<String, dynamic> json) {
     Map<String, dynamic>? data;

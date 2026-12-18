@@ -139,8 +139,12 @@ class AuthRepository {
     final data = await _apiClient.post('/auth/login', body: request.toJson());
     final response = LoginResponse.fromJson(data);
 
-    if (response.sessionToken.isEmpty) {
-      throw ApiException('Login response did not include a valid session token.');
+    if (response.sessionToken.isEmpty ||
+        response.refreshToken.isEmpty ||
+        response.refreshToken == response.sessionToken) {
+      throw ApiException(
+        'Login response did not include valid session and refresh tokens.',
+      );
     }
 
     await _storageService.saveSession(
@@ -161,7 +165,9 @@ class AuthRepository {
     );
     final response = LoginResponse.fromJson(data);
 
-    if (response.sessionToken.isEmpty || response.refreshToken.isEmpty) {
+    if (response.sessionToken.isEmpty ||
+        response.refreshToken.isEmpty ||
+        response.refreshToken == response.sessionToken) {
       throw ApiException(
         'Social login response did not include session tokens.',
       );
@@ -297,9 +303,7 @@ class AuthRepository {
     if (response.success && response.hasSession) {
       await _storageService.saveSession(
         sessionToken: response.sessionToken,
-        refreshToken: response.refreshToken.isNotEmpty
-            ? response.refreshToken
-            : response.sessionToken,
+        refreshToken: response.refreshToken,
         userId: response.userInfo?.id,
         displayName: response.userInfo?.displayName,
       );
@@ -413,6 +417,9 @@ class AuthRepository {
   }
 
   Future<void> clearStoredSession() => _storageService.clearSession();
+
+  /// Renews the access JWT when expired so reopen-after-idle stays logged in.
+  Future<String?> ensureValidSession() => _apiClient.ensureValidSession();
 
   Future<StoredAuthSession?> loadStoredSession() async {
     final sessionToken = await _storageService.getSessionToken();

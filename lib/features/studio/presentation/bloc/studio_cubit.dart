@@ -1149,16 +1149,36 @@ class StudioCubit extends Cubit<StudioState> {
     // Force music service to reload the new (or cleared) track.
     StudioMusicPlaybackService.invalidateLoadedTrack();
     if (track != null) {
-      final targetDuration = duration ?? playbackDurationSeconds;
-      final validStart = start.clamp(0.0, track.duration);
-      final maxRemain = (track.duration - validStart).clamp(1.0, track.duration);
-      final validDuration = targetDuration.clamp(1.0, maxRemain);
+      // Library/API tracks sometimes omit duration (0). Clamp requires
+      // lower <= upper — duration 0 previously crashed and blocked selection.
+      final trackDuration = track.duration > 0 ? track.duration : 180.0;
+      final safeTrack = track.duration > 0
+          ? track
+          : FreeToUseTrack(
+              id: track.id,
+              title: track.title,
+              artist: track.artist,
+              duration: trackDuration,
+              coverUrl: track.coverUrl,
+              audioUrl: track.audioUrl,
+              waveform: track.waveform,
+              category: track.category,
+            );
+      final targetDuration =
+          (duration != null && duration > 0) ? duration : playbackDurationSeconds;
+      final maxStart =
+          trackDuration > 1 ? trackDuration - 1.0 : trackDuration;
+      final validStart = start.clamp(0.0, maxStart);
+      final remain = (trackDuration - validStart).clamp(0.0, trackDuration);
+      final maxRemain = remain < 1.0 ? trackDuration.clamp(1.0, trackDuration) : remain;
+      final cropTarget = targetDuration > 0 ? targetDuration : 30.0;
+      final validDuration = cropTarget.clamp(1.0, maxRemain < 1.0 ? trackDuration : maxRemain);
       // Mute *clip* audio for edit preview by default (avoids double music when
       // the recording also captured speaker bleed). Do NOT flip camera mic mute
       // (`isMuted`) — BGM must still play while recording.
       emit(state.copyWith(
-        selectedTrack: track,
-        selectedMusic: '${track.title} — ${track.artist}',
+        selectedTrack: safeTrack,
+        selectedMusic: '${safeTrack.title} — ${safeTrack.artist}',
         musicStartSeconds: validStart,
         musicCropDuration: validDuration,
         originalAudioVolume: 0.0,
