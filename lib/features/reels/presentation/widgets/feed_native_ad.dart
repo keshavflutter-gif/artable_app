@@ -65,8 +65,10 @@ class _FeedNativeAdState extends State<FeedNativeAd> {
       final loaded = await _request(FeedNativeAd.adUnitId);
       if (loaded || !mounted) return;
 
-      debugPrint('FeedNativeAd: production no-fill, retrying test native');
-      await _request(AdMobIds.nativeTest);
+      debugPrint('FeedNativeAd: production no-fill');
+      if (kDebugMode) {
+        await _request(AdMobIds.nativeTest);
+      }
     } catch (e) {
       debugPrint('FeedNativeAd load error: $e');
     }

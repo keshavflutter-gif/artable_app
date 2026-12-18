@@ -19,6 +19,7 @@ class OtpVerificationScreen extends StatefulWidget {
     this.userId = '',
     this.channel = 'SMS',
     this.email,
+    this.phoneNumber,
     this.password,
   });
 
@@ -28,6 +29,7 @@ class OtpVerificationScreen extends StatefulWidget {
   final String userId;
   final String channel;
   final String? email;
+  final String? phoneNumber;
   final String? password;
 
   @override
@@ -152,17 +154,34 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     context.go(loginUrl);
   }
 
+  String? _resolvePhoneNumber() {
+    final explicit = widget.phoneNumber?.trim() ?? '';
+    if (explicit.isNotEmpty) return explicit;
+
+    final dest = widget.destination.trim();
+    if (dest.isEmpty || dest.contains('@') || dest.contains('•')) {
+      return null;
+    }
+    final digits = dest.replaceAll(RegExp(r'\D'), '');
+    if (digits.length >= 10) return dest;
+    return null;
+  }
+
   Future<void> _resendOtp() async {
     final auth = context.read<AuthCubit>();
     if (auth.isResendingOtp) return;
 
-    final targetEmail =
-        widget.email ??
-        (widget.destination.contains('@') ? widget.destination : null);
+    final dest = widget.destination.trim();
+    final targetEmail = (widget.email != null && widget.email!.trim().isNotEmpty)
+        ? widget.email!.trim()
+        : (dest.contains('@') ? dest : null);
+    // Backend PHONE resend requires phoneNumber (email alone is rejected).
+    final targetPhone = _resolvePhoneNumber();
 
     final response = await auth.resendOtp(
       userId: widget.userId,
       email: targetEmail,
+      phoneNumber: targetPhone,
       channel: widget.channel,
     );
 

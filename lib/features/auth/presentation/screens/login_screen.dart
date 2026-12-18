@@ -111,19 +111,30 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: const Color(0xFF9B51E0),
         ),
       );
+      final phone = pending.channel == 'SMS' &&
+              pending.destination.isNotEmpty &&
+              !pending.destination.contains('@')
+          ? pending.destination
+          : '';
+      final phoneQuery = phone.isNotEmpty
+          ? '&phone=${Uri.encodeComponent(phone)}'
+          : '';
       context.push(
         '${AppRoutes.otpVerification}'
         '?from=login'
         '&destination=${Uri.encodeComponent(pending.destination)}'
         '&verifyId=${Uri.encodeComponent(pending.verifyId)}'
         '&userId=${Uri.encodeComponent(pending.userId)}'
-        '&channel=${pending.channel}',
+        '&channel=${pending.channel}'
+        '&email=${Uri.encodeComponent(pending.email)}'
+        '$phoneQuery',
         extra: {
           'email': pending.email,
           'password': pending.password,
           'verifyId': pending.verifyId,
           'userId': pending.userId,
           'channel': pending.channel,
+          if (phone.isNotEmpty) 'phoneNumber': phone,
         },
       );
       return;

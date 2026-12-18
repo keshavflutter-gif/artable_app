@@ -49,8 +49,10 @@ class _FeedBannerAdState extends State<FeedBannerAd> {
         if (adaptiveLoaded || !mounted) return;
       }
 
-      debugPrint('FeedBannerAd: production no-fill, retrying test banner');
-      await _request(AdMobIds.bannerTest, AdSize.mediumRectangle);
+      debugPrint('FeedBannerAd: production no-fill');
+      if (kDebugMode) {
+        await _request(AdMobIds.bannerTest, AdSize.mediumRectangle);
+      }
     } catch (e) {
       debugPrint('FeedBannerAd load error: $e');
     }

@@ -419,6 +419,7 @@ class AuthCubit extends Cubit<AuthState> {
       isLoading: false,
       pendingEmail: email,
       pendingPassword: password,
+      pendingPhoneNumber: phone.isNotEmpty ? phone : null,
       pendingUserId: userId.isNotEmpty ? userId : null,
       pendingVerifyId: verifyId.isNotEmpty ? verifyId : null,
     ));
@@ -428,6 +429,7 @@ class AuthCubit extends Cubit<AuthState> {
       final resend = await resendOtp(
         userId: userId,
         email: email,
+        phoneNumber: phone.isNotEmpty ? phone : null,
         channel: channel,
       );
       if (resend != null && resend.verifyId.isNotEmpty) {
@@ -451,7 +453,14 @@ class AuthCubit extends Cubit<AuthState> {
     emit(state.copyWith(isLoading: true, clearError: true));
 
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn();
+      // Web client ID from google-services.json (client_type: 3). Required so
+      // Google returns a valid ID token for Firebase Auth on Android.
+      const webClientId =
+          '530452506731-fq3tvuovlncpflndaru85p4d31fb3ucr.apps.googleusercontent.com';
+      final GoogleSignIn googleSignIn = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: webClientId,
+      );
       // Clear cached Google account so the picker is shown after logout.
       await googleSignIn.signOut();
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
@@ -816,6 +825,9 @@ class AuthCubit extends Cubit<AuthState> {
         isLoading: false,
         pendingEmail: email.trim(),
         pendingPassword: password,
+        pendingPhoneNumber: phoneNumber?.trim().isNotEmpty == true
+            ? phoneNumber!.trim()
+            : null,
         // OTP screen verifies via PHONE channel, so hold the phone verify id.
         pendingVerifyId: response.phoneOrDefaultVerifyId,
         pendingUserId: response.userId,
@@ -948,6 +960,7 @@ class AuthCubit extends Cubit<AuthState> {
   Future<ResendOtpResponse?> resendOtp({
     String? userId,
     String? email,
+    String? phoneNumber,
     String channel = 'SMS',
   }) async {
     emit(state.copyWith(isResendingOtp: true, clearError: true));
@@ -959,10 +972,45 @@ class AuthCubit extends Cubit<AuthState> {
       final effectiveEmail = (email != null && email.isNotEmpty)
           ? email
           : (state.pendingEmail ?? '');
+      final effectivePhone =
+          (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+              ? phoneNumber.trim()
+              : (state.pendingPhoneNumber ?? '');
+
+      if (effectiveUserId.isEmpty) {
+        emit(state.copyWith(
+          isResendingOtp: false,
+          errorMessage: 'Missing user. Please go back and try again.',
+        ));
+        return null;
+      }
+
+      final apiChannel = OtpChannel.toApi(channel);
+      // Backend PHONE resend requires phoneNumber — email alone is rejected.
+      if (apiChannel == OtpChannel.apiPhone) {
+        if (effectivePhone.isEmpty) {
+          emit(state.copyWith(
+            isResendingOtp: false,
+            errorMessage:
+                'Missing phone number for OTP resend. Please go back and try again.',
+          ));
+          return null;
+        }
+      } else if (effectiveEmail.isEmpty) {
+        emit(state.copyWith(
+          isResendingOtp: false,
+          errorMessage:
+              'Missing email for OTP resend. Please go back and try again.',
+        ));
+        return null;
+      }
 
       final request = ResendOtpRequest(
         userId: effectiveUserId,
-        email: effectiveEmail,
+        // For PHONE, omit email so backend validates phoneNumber cleanly.
+        email: apiChannel == OtpChannel.apiPhone ? '' : effectiveEmail,
+        phoneNumber:
+            apiChannel == OtpChannel.apiPhone ? effectivePhone : null,
         channel: channel,
       );
 
@@ -1275,7 +1323,10 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> _signOutSocialProviders() async {
     try {
-      await GoogleSignIn().signOut();
+      await GoogleSignIn(
+        serverClientId:
+            '530452506731-fq3tvuovlncpflndaru85p4d31fb3ucr.apps.googleusercontent.com',
+      ).signOut();
     } catch (e) {
       debugPrint('Google signOut failed: $e');
     }

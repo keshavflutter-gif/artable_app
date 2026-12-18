@@ -207,20 +207,26 @@ class _SignupScreenState extends State<SignupScreen> {
             userId: pending.userId,
             channel: pending.channel,
             destination: pending.destination,
+            phoneNumber: pending.channel == 'SMS' &&
+                    !pending.destination.contains('@')
+                ? pending.destination
+                : null,
           );
           return;
         }
       }
 
       final targetPhone = phone.trim();
-      final destinationVal = targetPhone.isNotEmpty ? targetPhone : email;
+      final usePhoneOtp = targetPhone.isNotEmpty;
+      final destinationVal = usePhoneOtp ? targetPhone : email;
       _openOtpScreen(
         email: email,
         password: pass,
         verifyId: verifyId,
         userId: userId,
-        channel: 'SMS',
+        channel: usePhoneOtp ? 'SMS' : 'EMAIL',
         destination: destinationVal,
+        phoneNumber: usePhoneOtp ? targetPhone : null,
       );
       return;
     }
@@ -266,11 +272,16 @@ class _SignupScreenState extends State<SignupScreen> {
     required String userId,
     required String channel,
     required String destination,
+    String? phoneNumber,
   }) {
     final dest = Uri.encodeComponent(destination);
     final encodedVerifyId = Uri.encodeComponent(verifyId);
     final encodedUserId = Uri.encodeComponent(userId);
     final encodedEmail = Uri.encodeComponent(email);
+    final phone = (phoneNumber ?? '').trim();
+    final phoneQuery = phone.isNotEmpty
+        ? '&phone=${Uri.encodeComponent(phone)}'
+        : '';
 
     context.push(
       '${AppRoutes.otpVerification}'
@@ -279,13 +290,15 @@ class _SignupScreenState extends State<SignupScreen> {
       '&verifyId=$encodedVerifyId'
       '&userId=$encodedUserId'
       '&channel=$channel'
-      '&email=$encodedEmail',
+      '&email=$encodedEmail'
+      '$phoneQuery',
       extra: {
         'email': email,
         'password': password,
         'verifyId': verifyId,
         'userId': userId,
         'channel': channel,
+        if (phone.isNotEmpty) 'phoneNumber': phone,
       },
     );
   }

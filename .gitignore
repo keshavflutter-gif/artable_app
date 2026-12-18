@@ -48,5 +48,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android release signing (never commit)
+/android/key.properties
+/android/*.jks
+/android/*.keystore
+/android/release_signing_details.txt
+/android/upload-keystore.jks
+
 # Widget Preview related
 .widget_preview/

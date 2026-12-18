@@ -70,8 +70,10 @@ class _HomeNativeAdState extends State<HomeNativeAd> {
       final loaded = await _request(HomeNativeAd.adUnitId);
       if (loaded || !mounted) return;
 
-      debugPrint('HomeNativeAd: production no-fill, retrying test native');
-      await _request(AdMobIds.nativeTest);
+      debugPrint('HomeNativeAd: production no-fill');
+      if (kDebugMode) {
+        await _request(AdMobIds.nativeTest);
+      }
     } catch (e) {
       debugPrint('HomeNativeAd load error: $e');
     }

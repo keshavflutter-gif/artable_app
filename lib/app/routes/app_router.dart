@@ -203,6 +203,8 @@ abstract final class AppRouter {
                 'SMS';
             final email = state.uri.queryParameters['email'] ??
                 extraMap?['email']?.toString();
+            final phoneNumber = state.uri.queryParameters['phone'] ??
+                extraMap?['phoneNumber']?.toString();
             final password = state.uri.queryParameters['password'] ??
                 extraMap?['password']?.toString();
 
@@ -213,6 +215,7 @@ abstract final class AppRouter {
               userId: userId,
               channel: channel,
               email: email,
+              phoneNumber: phoneNumber,
               password: password,
             );
           },

@@ -37,6 +37,7 @@ class AuthState {
     this.activeResetToken,
     this.pendingEmail,
     this.pendingPassword,
+    this.pendingPhoneNumber,
     this.pendingVerifyId,
     this.pendingUserId,
     this.lastRegisteredFullName,
@@ -61,6 +62,7 @@ class AuthState {
   final String? activeResetToken;
   final String? pendingEmail;
   final String? pendingPassword;
+  final String? pendingPhoneNumber;
   final String? pendingVerifyId;
   final String? pendingUserId;
   final String? lastRegisteredFullName;
@@ -143,6 +145,7 @@ class AuthState {
     String? activeResetToken,
     String? pendingEmail,
     String? pendingPassword,
+    String? pendingPhoneNumber,
     String? pendingVerifyId,
     String? pendingUserId,
     String? lastRegisteredFullName,
@@ -169,6 +172,7 @@ class AuthState {
       activeResetToken: activeResetToken ?? this.activeResetToken,
       pendingEmail: pendingEmail ?? this.pendingEmail,
       pendingPassword: pendingPassword ?? this.pendingPassword,
+      pendingPhoneNumber: pendingPhoneNumber ?? this.pendingPhoneNumber,
       pendingVerifyId: pendingVerifyId ?? this.pendingVerifyId,
       pendingUserId: pendingUserId ?? this.pendingUserId,
       lastRegisteredFullName: lastRegisteredFullName ?? this.lastRegisteredFullName,

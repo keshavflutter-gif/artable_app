@@ -190,6 +190,41 @@ void main() {
       expect(response.otp, 451770);
     });
 
+    test('2c2. POST /auth/resend-otp PHONE sends phoneNumber', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.toString(), '${ApiConfig.baseUrl}/auth/resend-otp');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['userId'], 'usr_123');
+        expect(body['channel'], 'PHONE');
+        expect(body['phoneNumber'], '+919876543210');
+        expect(body.containsKey('email'), isFalse);
+
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'OTP sent successfully',
+            'verifyId': 'phone_vid_1',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final apiClient = ApiClient(client: mockClient);
+      final repo = AuthRepository(apiClient: apiClient);
+
+      final response = await repo.resendOtp(
+        const ResendOtpRequest(
+          userId: 'usr_123',
+          phoneNumber: '9876543210',
+          channel: 'SMS',
+        ),
+      );
+
+      expect(response.success, isTrue);
+      expect(response.verifyId, 'phone_vid_1');
+    });
+
     test('2d. POST /auth/forgot-password sends email and returns success message', () async {
       final mockClient = MockClient((request) async {
         expect(request.url.toString(), '${ApiConfig.baseUrl}/auth/forgot-password');

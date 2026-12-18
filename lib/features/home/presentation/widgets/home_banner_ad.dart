@@ -54,9 +54,12 @@ class _HomeBannerAdState extends State<HomeBannerAd> {
       debugPrint(
         'HomeBannerAd: production 403/no-fill. '
         'AdMob rejected this app+unit (check package com.artable '
-        'and that the unit is Banner). Retrying Google test banner.',
+        'and that the unit is Banner).',
       );
-      await _requestBanner(AdMobIds.bannerTest, AdSize.banner);
+      // Never ship Google test ads in store builds (policy / account risk).
+      if (kDebugMode) {
+        await _requestBanner(AdMobIds.bannerTest, AdSize.banner);
+      }
     } catch (e) {
       debugPrint('HomeBannerAd load error: $e');
     }

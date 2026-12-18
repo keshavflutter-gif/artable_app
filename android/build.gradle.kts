@@ -52,6 +52,21 @@ subprojects {
     }
 }
 
+// camera_android_camerax release compile needs CallbackToFutureAdapter on the
+// javac classpath (camera-core 1.6.x references it via annotations).
+subprojects {
+    val subproject = this
+    subproject.plugins.withId("com.android.library") {
+        if (subproject.name != "camera_android_camerax") {
+            return@withId
+        }
+        subproject.dependencies {
+            add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+            add("implementation", "org.jspecify:jspecify:1.0.0")
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
