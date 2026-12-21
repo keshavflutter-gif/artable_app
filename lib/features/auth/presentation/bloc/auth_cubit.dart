@@ -1107,6 +1107,47 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  Future<String?> verifyForgotPasswordOtp({
+    required String email,
+    required String otp,
+  }) async {
+    emit(state.copyWith(isVerifyingOtp: true, clearError: true));
+
+    try {
+      final res = await _authRepository.verifyForgotPasswordOtp(
+        email: email,
+        otp: otp,
+      );
+      final ok = res['success'] != false;
+      final token = res['token']?.toString().trim() ?? '';
+      if (!ok || token.isEmpty) {
+        final msg = res['message']?.toString() ??
+            'Invalid or expired code. Please try again.';
+        emit(state.copyWith(isVerifyingOtp: false, errorMessage: msg));
+        return null;
+      }
+
+      emit(state.copyWith(
+        isVerifyingOtp: false,
+        activeResetToken: token,
+        clearError: true,
+      ));
+      return token;
+    } on ApiException catch (e) {
+      emit(state.copyWith(
+        isVerifyingOtp: false,
+        errorMessage: e.message,
+      ));
+      return null;
+    } catch (e) {
+      emit(state.copyWith(
+        isVerifyingOtp: false,
+        errorMessage: 'Invalid or expired code. Please try again.',
+      ));
+      return null;
+    }
+  }
+
   Future<TokenVerifyResponse?> verifyResetToken({
     required String token,
   }) async {
@@ -1227,6 +1268,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['handle'] = '';
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
+      clearedUser['coverUrl'] = '';
       clearedUser['bio'] = '';
       _clearMembershipFlags(clearedUser);
 
@@ -1252,6 +1294,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['handle'] = '';
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
+      clearedUser['coverUrl'] = '';
       clearedUser['bio'] = '';
       _clearMembershipFlags(clearedUser);
 
@@ -1276,6 +1319,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['handle'] = '';
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
+      clearedUser['coverUrl'] = '';
       clearedUser['bio'] = '';
       _clearMembershipFlags(clearedUser);
 
@@ -1318,6 +1362,7 @@ class AuthCubit extends Cubit<AuthState> {
       clearedUser['handle'] = '';
       clearedUser['username'] = '';
       clearedUser['avatarUrl'] = '';
+      clearedUser['coverUrl'] = '';
       clearedUser['bio'] = '';
       _clearMembershipFlags(clearedUser);
 
@@ -1744,6 +1789,8 @@ class AuthCubit extends Cubit<AuthState> {
     }
     if (userInfo.coverImageUrl != null && userInfo.coverImageUrl!.isNotEmpty) {
       currentUser['coverUrl'] = userInfo.coverImageUrl;
+    } else {
+      currentUser['coverUrl'] = '';
     }
     if (userInfo.socialLinks != null) {
       currentUser['socialLinks'] = userInfo.socialLinks;

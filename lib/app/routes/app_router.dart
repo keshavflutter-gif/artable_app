@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:artable_app/features/wallet/presentation/bloc/wallet_cubit.dart';
@@ -532,7 +533,26 @@ abstract final class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.settings,
-          builder: (context, state) => const SettingsScreen(),
+          pageBuilder: (context, state) => CustomTransitionPage<void>(
+            key: state.pageKey,
+            child: const SettingsScreen(),
+            transitionDuration: const Duration(milliseconds: 260),
+            reverseTransitionDuration: const Duration(milliseconds: 240),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              final curved = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              );
+              return SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(-1.0, 0.0),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              );
+            },
+          ),
         ),
         GoRoute(
           path: AppRoutes.changePassword,

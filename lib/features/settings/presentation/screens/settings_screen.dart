@@ -34,11 +34,12 @@ class SettingsScreen extends StatelessWidget {
     final emailHandle = handle.replaceAll('@', '');
     final displayEmail =
         email.isNotEmpty ? email : '$emailHandle@artable.app';
-    final showPrime = currentUser['prime'] == true ||
+    final isPrimeState = context.select<AuthCubit, bool>((vm) => vm.state.isPrime);
+    final showPrime = isPrimeState ||
+        currentUser['prime'] == true ||
         currentUser['isPrime'] == true ||
         currentUser['is_prime'] == true ||
-        (currentUser['membership']?.toString().toLowerCase() == 'prime') ||
-        u['prime'] == true;
+        (currentUser['membership']?.toString().toLowerCase() == 'prime');
 
     return AppScreen(
       child: Column(

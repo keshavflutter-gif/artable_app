@@ -202,14 +202,18 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
 
           // 2. Main Login content in SingleChildScrollView to prevent overflow
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                0,
-                24,
-                24 + MediaQuery.viewInsetsOf(context).bottom,
-              ),
+          GestureDetector(
+            onTap: () => FocusScope.of(context).unfocus(),
+            behavior: HitTestBehavior.translucent,
+            child: SafeArea(
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  0,
+                  24,
+                  24 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
               child: Column(
                 children: [
                   const SizedBox(height: 16),
@@ -523,6 +527,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
+          ),
           ),
         ],
       ),

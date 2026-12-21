@@ -212,11 +212,10 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
         decoration: BoxDecoration(
-          color: AppColors.inputBg,
+          color: const Color(0xFFF6F4FB),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x145E2EAA), width: 1),
         ),
         child: Column(
           children: [
@@ -224,23 +223,25 @@ class _StatCard extends StatelessWidget {
               value,
               style: const TextStyle(
                 fontFamily: 'Poppins',
-                fontSize: 15,
+                fontSize: 16,
                 fontWeight: FontWeight.w900,
                 color: AppColors.text,
               ),
             ),
             const SizedBox(height: 3),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 8.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textSoft,
-                letterSpacing: 0.3,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textSoft,
+                  letterSpacing: 0.3,
+                ),
               ),
             ),
           ],

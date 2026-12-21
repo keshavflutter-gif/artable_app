@@ -91,8 +91,6 @@ class CreatorInfoRow extends StatelessWidget {
             reelUserId.isNotEmpty &&
             currentUserId == reelUserId) ||
         reel['isMyVideo'] == true ||
-        reel['status'] != null ||
-        reel['canContinueDraft'] != null ||
         (reel['creator'] == 'You') ||
         (currentUsername.isNotEmpty &&
             (reel['username'] == currentUsername ||

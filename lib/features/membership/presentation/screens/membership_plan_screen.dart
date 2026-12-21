@@ -156,13 +156,17 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
                   const SizedBox(height: 8),
 
                   // Basic Plan Card
-                  _BasicPlanCard(currentPlanLabel: currentPlanLabel),
+                  _BasicPlanCard(
+                    currentPlanLabel: currentPlanLabel,
+                    isPrime: isPrime,
+                  ),
 
                   const SizedBox(height: 14),
 
                   // Prime Plan Card
                   _PrimePlanCard(
                     price: '$_primePrice INR',
+                    isPrime: isPrime,
                     onUpgrade: _onUpgradeTap,
                   ),
 
@@ -196,9 +200,13 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
 }
 
 class _BasicPlanCard extends StatelessWidget {
-  const _BasicPlanCard({required this.currentPlanLabel});
+  const _BasicPlanCard({
+    required this.currentPlanLabel,
+    required this.isPrime,
+  });
 
   final String currentPlanLabel;
+  final bool isPrime;
 
   @override
   Widget build(BuildContext context) {
@@ -274,34 +282,36 @@ class _BasicPlanCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0x1F1FAE6A),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.check_rounded,
-                      size: 12,
-                      color: Color(0xFF1FAE6A),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Current Plan: $currentPlanLabel',
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
+              if (!isPrime) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0x1F1FAE6A),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.check_rounded,
+                        size: 12,
                         color: Color(0xFF1FAE6A),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        'Current Plan: $currentPlanLabel',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1FAE6A),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 16),
@@ -343,10 +353,12 @@ class _BasicPlanCard extends StatelessWidget {
 class _PrimePlanCard extends StatelessWidget {
   const _PrimePlanCard({
     required this.price,
+    required this.isPrime,
     required this.onUpgrade,
   });
 
   final String price;
+  final bool isPrime;
   final VoidCallback? onUpgrade;
 
   @override
@@ -434,33 +446,67 @@ class _PrimePlanCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // Most Popular Tag
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(
-                  Icons.diamond_rounded,
-                  size: 11,
-                  color: Colors.white,
+          // Most Popular Tag & Current Plan Badge
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                SizedBox(width: 4),
-                Text(
-                  'Most Popular',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(
+                      Icons.diamond_rounded,
+                      size: 11,
+                      color: Colors.white,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Most Popular',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isPrime) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0x331FAE6A),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_rounded,
+                        size: 12,
+                        color: Color(0xFF4ADE80),
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Current Plan: Prime',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF4ADE80),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
+            ],
           ),
           const SizedBox(height: 16),
 
@@ -499,26 +545,29 @@ class _PrimePlanCard extends StatelessWidget {
           Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: onUpgrade,
+              onTap: isPrime ? null : onUpgrade,
               borderRadius: BorderRadius.circular(28),
               // onUpgrade null when plan id unavailable
               child: Container(
                 height: 50,
                 decoration: BoxDecoration(
-                  gradient: AppGradients.button,
+                  gradient: isPrime ? null : AppGradients.button,
+                  color: isPrime ? Colors.white.withValues(alpha: 0.22) : null,
                   borderRadius: BorderRadius.circular(28),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF8B3DFF).withValues(alpha: 0.20),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  boxShadow: isPrime
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: const Color(0xFF8B3DFF).withValues(alpha: 0.20),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                 ),
-                child: const Center(
+                child: Center(
                   child: Text(
-                    'Upgrade to Prime',
-                    style: TextStyle(
+                    isPrime ? 'Current Plan' : 'Upgrade to Prime',
+                    style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -535,7 +584,9 @@ class _PrimePlanCard extends StatelessWidget {
           // Helper Subtext
           Center(
             child: Text(
-              'Upgrade to remove ads and unlock your diamond profile badge.',
+              isPrime
+                  ? 'Your Prime membership is active.'
+                  : 'Upgrade to remove ads and unlock your diamond profile badge.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Inter',

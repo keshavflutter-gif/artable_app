@@ -142,7 +142,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           backgroundColor: const Color(0xFF27AE60),
         ),
       );
-      setState(() => _showSuccess = true);
+      context.go(AppRoutes.login);
     } else {
       final errorMsg = auth.errorMessage ??
           response?.message ??

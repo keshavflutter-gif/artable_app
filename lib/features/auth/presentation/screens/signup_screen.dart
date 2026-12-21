@@ -256,13 +256,25 @@ class _SignupScreenState extends State<SignupScreen> {
         response?.message ??
         'Unable to create account. Please try again.';
 
+    final msgLower = apiMsg.toLowerCase();
+    final inferPasswordErr = !hasFieldErr && msgLower.contains('password');
+    final inferEmailErr = !hasFieldErr && msgLower.contains('email');
+
     setState(() {
       _nameError = nameApiErr;
-      _emailError = emailApiErr ?? (hasFieldErr ? null : apiMsg);
+      _emailError = emailApiErr ?? (inferEmailErr ? apiMsg : null);
       _phoneError = phoneApiErr;
-      _passwordError = passApiErr;
+      _passwordError = passApiErr ?? (inferPasswordErr ? apiMsg : null);
       _confirmError = confirmApiErr;
     });
+
+    if (!hasFieldErr && !inferPasswordErr && !inferEmailErr) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(apiMsg), backgroundColor: Colors.redAccent),
+        );
+    }
   }
 
   void _openOtpScreen({
@@ -327,14 +339,18 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
 
           // 2. Main Signup content inside SingleChildScrollView
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                0,
-                24,
-                24 + MediaQuery.viewInsetsOf(context).bottom,
-              ),
+          GestureDetector(
+            onTap: () => FocusScope.of(context).unfocus(),
+            behavior: HitTestBehavior.translucent,
+            child: SafeArea(
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  0,
+                  24,
+                  24 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
               child: Column(
                 children: [
                   const SizedBox(height: 8),
@@ -706,6 +722,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 ],
               ),
             ),
+          ),
           ),
         ],
       ),

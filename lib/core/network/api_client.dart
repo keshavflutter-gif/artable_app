@@ -310,6 +310,7 @@ class ApiClient {
         path == '/auth/verify-otp' ||
         path == '/auth/resend-otp' ||
         path == '/auth/forgot-password' ||
+        path == '/auth/forgot-password/verify-otp' ||
         path == '/auth/social-login' ||
         path == '/auth/generate-session' ||
         path.startsWith('/auth/reset-password');
@@ -905,13 +906,6 @@ class ApiClient {
           }
         } catch (_) {}
       }
-      AuthApiDebugLogger.logResponse(
-        apiLabel: 'FORGOT PASSWORD',
-        statusCode: response.statusCode,
-        responseBody: response.body,
-        url: fullUrl,
-        responseData: responseData,
-      );
       ForgotPasswordApiDebugLogger.logResponse(
         statusCode: response.statusCode,
         responseBody: response.body,

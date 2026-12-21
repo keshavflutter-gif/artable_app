@@ -581,12 +581,17 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
     if (statCards.isNotEmpty) {
       return Row(
-        children: statCards.map((card) {
-          final label = card.label.toUpperCase();
-          final value =
-              label.contains('TALENT') ? talentScore : card.displayValue;
-          return _buildStatCard(value, label);
-        }).toList(),
+        children: [
+          for (var i = 0; i < statCards.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            _buildStatCard(
+              statCards[i].label.toUpperCase().contains('TALENT')
+                  ? talentScore
+                  : statCards[i].displayValue,
+              statCards[i].label.toUpperCase(),
+            ),
+          ],
+        ],
       );
     }
 
@@ -610,14 +615,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   Widget _buildStatCard(String value, String label) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF9F8FC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: const Color(0xFFECE8F5),
-            width: 1.2,
-          ),
+          color: const Color(0xFFF6F4FB),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
@@ -631,17 +632,19 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               ),
             ),
             const SizedBox(height: 3),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 8.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textSoft,
-                letterSpacing: 0.3,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textSoft,
+                  letterSpacing: 0.3,
+                ),
               ),
             ),
           ],
@@ -1306,26 +1309,24 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           },
                         ),
                       ),
-                      if (video.canShare) ...[
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: _buildSmallActionButton(
-                            icon: Icons.share_outlined,
-                            label: 'Share',
-                            onTap: () {
-                              unawaited(VideoShareHelper.precacheVideo(video.videoUrl, videoId: video.id));
-                              context.push(
-                                '${AppRoutes.shareReport}?id=${video.id}',
-                                extra: {
-                                  'reelId': video.id,
-                                  'videoUrl': video.videoUrl,
-                                  'title': video.title,
-                                },
-                              );
-                            },
-                          ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: _buildSmallActionButton(
+                          icon: Icons.share_outlined,
+                          label: 'Share',
+                          onTap: () {
+                            unawaited(VideoShareHelper.precacheVideo(video.videoUrl, videoId: video.id));
+                            context.push(
+                              '${AppRoutes.shareReport}?id=${video.id}',
+                              extra: {
+                                'reelId': video.id,
+                                'videoUrl': video.videoUrl,
+                                'title': video.title,
+                              },
+                            );
+                          },
                         ),
-                      ],
+                      ),
                     ],
                   ),
               ],

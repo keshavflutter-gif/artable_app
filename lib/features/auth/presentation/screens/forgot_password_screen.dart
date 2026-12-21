@@ -45,30 +45,37 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (!mounted) return;
 
     if (response != null && response.success) {
-      // Do NOT open Reset Password here — that screen needs the token from
-      // the email link. Opening it without a token causes "Invalid link"/
-      // forbidden-token style API errors.
-      setState(() {
-        _linkSent = true;
-        _sentEmail = email;
-      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             response.message.isNotEmpty
                 ? response.message
-                : 'Reset Password link sent on your E-mail address. Please check your inbox!',
+                : 'Password reset code sent to your email address. Please check your inbox!',
           ),
           backgroundColor: const Color(0xFF27AE60),
           duration: const Duration(seconds: 4),
         ),
+      );
+      final encodedEmail = Uri.encodeComponent(email);
+      context.push(
+        '${AppRoutes.otpVerification}'
+        '?from=forgot'
+        '&destination=$encodedEmail'
+        '&channel=EMAIL'
+        '&email=$encodedEmail',
+        extra: {
+          'from': 'forgot',
+          'email': email,
+          'destination': email,
+          'channel': 'EMAIL',
+        },
       );
       return;
     } else {
       final errorMsg =
           auth.errorMessage ??
           response?.message ??
-          'Failed to send reset link. Please try again.';
+          'Failed to send OTP. Please try again.';
       setState(() => _errorHint = errorMsg);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(errorMsg), backgroundColor: Colors.redAccent),
@@ -320,7 +327,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    'SEND RESET LINK ',
+                                    'SEND OTP ',
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 14.5,

@@ -323,6 +323,19 @@ class AuthRepository {
     return ForgotPasswordResponse.fromJson(data);
   }
 
+  Future<Map<String, dynamic>> verifyForgotPasswordOtp({
+    required String email,
+    required String otp,
+  }) async {
+    return _apiClient.post(
+      ApiConstants.forgotPasswordVerifyOtp,
+      body: {
+        'email': email.trim(),
+        'otp': otp.trim(),
+      },
+    );
+  }
+
   Future<TokenVerifyResponse> verifyResetToken(TokenVerifyRequest request) async {
     final data = await _apiClient.post(
       '/auth/reset-password/token-verify',

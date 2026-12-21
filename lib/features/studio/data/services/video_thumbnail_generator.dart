@@ -48,9 +48,9 @@ class VideoThumbnailGenerator {
           final data = await VideoThumbnail.thumbnailData(
             video: effectivePath,
             imageFormat: ImageFormat.JPEG,
-            maxWidth: 360,
-            maxHeight: 360,
-            quality: 70,
+            maxWidth: 1080,
+            maxHeight: 1920,
+            quality: 92,
             timeMs: t,
           ).timeout(const Duration(milliseconds: 2500), onTimeout: () => null);
           if (data != null && data.isNotEmpty && data.length > 200) {
@@ -69,9 +69,9 @@ class VideoThumbnailGenerator {
             video: effectivePath,
             thumbnailPath: tempDir.path,
             imageFormat: ImageFormat.JPEG,
-            maxWidth: 360,
-            maxHeight: 360,
-            quality: 70,
+            maxWidth: 1080,
+            maxHeight: 1920,
+            quality: 92,
             timeMs: t,
           ).timeout(const Duration(milliseconds: 2500), onTimeout: () => null);
           if (generatedPath != null && generatedPath.isNotEmpty) {
@@ -111,8 +111,8 @@ class VideoThumbnailGenerator {
                 final data = await VideoThumbnail.thumbnailData(
                   video: effectivePath,
                   imageFormat: ImageFormat.JPEG,
-                  maxWidth: 720,
-                  quality: 75,
+                  maxWidth: 1080,
+                  quality: 92,
                   timeMs: t,
                 ).timeout(const Duration(milliseconds: 2000));
                 if (data != null && data.isNotEmpty) {
@@ -147,9 +147,9 @@ class VideoThumbnailGenerator {
   static Future<Uint8List?> extractFrameBytes(
     String videoPath, {
     int timeMs = 0,
-    int maxWidth = 360,
-    int maxHeight = 360,
-    int quality = 70,
+    int maxWidth = 1080,
+    int maxHeight = 1920,
+    int quality = 92,
   }) async {
     try {
       var clean = videoPath.trim();
@@ -242,11 +242,11 @@ class VideoThumbnailGenerator {
       final data = await VideoThumbnail.thumbnailData(
         video: videoPath,
         imageFormat: ImageFormat.JPEG,
-        maxWidth: 80,
-        maxHeight: 80,
-        quality: 50,
+        maxWidth: 320,
+        maxHeight: 320,
+        quality: 88,
         timeMs: timeMs.clamp(0, 3600000),
-      ).timeout(const Duration(milliseconds: 900), onTimeout: () => null);
+      ).timeout(const Duration(milliseconds: 1200), onTimeout: () => null);
       if (data != null && data.isNotEmpty && data.length > 200) return data;
     } catch (_) {}
     return null;

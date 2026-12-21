@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
 
 import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/theme/app_typography.dart';
@@ -23,6 +28,8 @@ class SubmitEntryScreen extends StatefulWidget {
 }
 
 class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
+  bool _pickingGallery = false;
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +82,134 @@ class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
       'prize': '',
       'imageUrl': '',
     };
+  }
+
+  Future<String> _persistGalleryVideo(XFile picked) async {
+    final source = File(picked.path);
+    if (!await source.exists()) {
+      throw Exception('Selected video file was not found');
+    }
+    final tempDir = await getTemporaryDirectory();
+    final ext = picked.path.contains('.')
+        ? picked.path.split('.').last.toLowerCase()
+        : 'mp4';
+    final safeExt =
+        (ext == 'mov' || ext == 'mp4' || ext == 'm4v') ? ext : 'mp4';
+    final target = File(
+      '${tempDir.path}/gallery_upload_${DateTime.now().millisecondsSinceEpoch}.$safeExt',
+    );
+    await source.copy(target.path);
+    return target.path;
+  }
+
+  Future<Duration?> _probeVideoDuration(String path) async {
+    VideoPlayerController? controller;
+    try {
+      controller = VideoPlayerController.file(
+        File(path),
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      );
+      await controller.initialize();
+      return controller.value.duration;
+    } catch (_) {
+      return null;
+    } finally {
+      await controller?.dispose();
+    }
+  }
+
+  String _formatDuration(Duration d) {
+    final total = d.inSeconds.clamp(0, 99 * 60);
+    final m = total ~/ 60;
+    final s = total % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _pickFromGallery(Map<String, dynamic> challenge) async {
+    if (_pickingGallery) return;
+    setState(() => _pickingGallery = true);
+    try {
+      final cId = widget.challengeId ?? challenge['id']?.toString() ?? '';
+      final detail = context.read<ChallengesCubit>().getChallengeDetail(cId);
+      final rawMax = challenge['maxVideoDuration'] ??
+          challenge['maxDuration'] ??
+          challenge['maxDurationSeconds'] ??
+          60;
+      final parsedMax =
+          rawMax is num ? rawMax.toInt() : int.tryParse(rawMax.toString()) ?? 60;
+      final maxSeconds = parsedMax > 0 ? parsedMax : 60;
+
+      final file = await ImagePicker().pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: Duration(seconds: maxSeconds),
+      );
+      if (file == null || !mounted) return;
+
+      final persistedPath = await _persistGalleryVideo(file);
+      final duration = await _probeVideoDuration(persistedPath);
+      if (!mounted) return;
+
+      if (duration != null &&
+          maxSeconds > 0 &&
+          duration.inSeconds > maxSeconds + 1) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Video is too long. Max allowed is $maxSeconds sec.',
+            ),
+            backgroundColor: Colors.deepOrange,
+          ),
+        );
+        return;
+      }
+
+      final realChallengeId =
+          (detail?.id != null && detail!.id.isNotEmpty) ? detail.id : cId;
+      String? realCategoryId;
+      if (detail?.category?.id != null && detail!.category!.id.isNotEmpty) {
+        realCategoryId = detail.category!.id;
+      } else if (challenge['categoryId'] != null &&
+          challenge['categoryId'].toString() != realChallengeId) {
+        realCategoryId = challenge['categoryId'].toString();
+      }
+      if (realCategoryId == realChallengeId) {
+        realCategoryId = null;
+      }
+
+      final studioCubit = context.read<StudioCubit>();
+      studioCubit.prepareFreshRecording();
+      studioCubit.setVideoSubmissionDetails(
+        title: '',
+        challengeId: realChallengeId,
+        categoryId: realCategoryId,
+      );
+      studioCubit.setRecordedVideoPath(persistedPath, fromGallery: true);
+      if (duration != null && duration.inSeconds > 0) {
+        studioCubit.setRecordedDuration(
+          _formatDuration(duration),
+          resetTrim: true,
+        );
+      }
+
+      if (!mounted) return;
+      context.push(
+        realChallengeId.isNotEmpty
+            ? '${AppRoutes.studioEditVideo}?id=$realChallengeId'
+            : AppRoutes.studioEditVideo,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not open gallery: ${e.toString().replaceAll('Exception:', '').trim()}',
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _pickingGallery = false);
+    }
   }
 
   void _goBack() {
@@ -147,6 +282,35 @@ class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
 
                             context.push('${AppRoutes.studioCamera}?id=$realChallengeId');
                           },
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _pickingGallery
+                              ? null
+                              : () => _pickFromGallery(challenge),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(56),
+                            side: const BorderSide(
+                              color: AppColors.inputBorder,
+                              width: 1.5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.photo_library_outlined,
+                            size: 17,
+                          ),
+                          label: Text(
+                            _pickingGallery
+                                ? 'Opening Gallery...'
+                                : 'Upload from Gallery',
+                            style: AppTypography.display(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(

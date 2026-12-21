@@ -43,6 +43,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
   VideoPlayerController? _stageController;
   bool _isStageInitialized = false;
   bool _isStageLoading = false;
+  bool _isDetailFetching = false;
   bool _isStageUserPaused = false;
   bool _hasStageError = false;
   String? _currentLoadedVideoUrl;
@@ -653,6 +654,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
   }
 
   Future<void> _fetchVideoDetail(String videoId) async {
+    if (mounted) setState(() => _isDetailFetching = true);
     try {
       final authCubit = context.read<AuthCubit>();
       final repo = VideosRepository(
@@ -756,6 +758,8 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
       }
     } catch (e) {
       debugPrint('Error fetching video detail: $e');
+    } finally {
+      if (mounted) setState(() => _isDetailFetching = false);
     }
   }
 
@@ -1126,7 +1130,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                 ),
 
                 // 4. Loading indicator while video initializes
-                if (_isStageLoading && !_isStageInitialized)
+                if ((_isStageLoading || _isDetailFetching) && !_isStageInitialized)
                   const Center(
                     child: SizedBox(
                       width: 32,
@@ -1155,7 +1159,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                   ),
 
                 // 4c. Error Retry Button
-                if (_hasStageError && !_isStageLoading && !_isStageInitialized)
+                if (_hasStageError && !_isStageLoading && !_isDetailFetching && !_isStageInitialized)
                   Center(
                     child: GestureDetector(
                       onTap: () => unawaited(_initStageVideo(force: true)),
@@ -1600,24 +1604,34 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                   color: iconColor ?? const Color(0xFF8B3DFF),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.text,
-                    height: 1.2,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.text,
+                      height: 1.2,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 1),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSoft,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSoft,
+                    ),
                   ),
                 ),
               ],

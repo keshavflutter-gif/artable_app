@@ -50,10 +50,28 @@ class SettingsProfileCard extends StatelessWidget {
                 Text(name, style: AppTextStyles.displayBold.copyWith(fontSize: 15)),
                 Text(handle, style: AppTextStyles.bodySoft.copyWith(fontSize: 12)),
                 Text(email, style: AppTextStyles.bodySoft.copyWith(fontSize: 11)),
-                if (showPrime) ...[
-                  const SizedBox(height: 6),
-                  const PrimeBadge(compact: true),
-                ],
+                const SizedBox(height: 6),
+                if (showPrime)
+                  const PrimeBadge(compact: true)
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.inputBorder),
+                    ),
+                    child: Text(
+                      'Basic',
+                      style: AppTextStyles.displayBold.copyWith(
+                        fontSize: 9,
+                        color: AppColors.textSoft,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

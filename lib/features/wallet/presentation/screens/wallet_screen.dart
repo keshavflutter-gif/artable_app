@@ -49,7 +49,7 @@ class _WalletScreenState extends State<WalletScreen> {
               builder: (context, state) {
                 final cubit = context.read<WalletCubit>();
                 final walletData = state.walletData;
-                final isInitialLoading = !cubit.hasLoaded && (state.isLoading || walletData == null);
+                final isInitialLoading = state.isLoading;
 
                 final availableBalance =
                     walletData?.displayAvailableBalance ?? '₹0.00';

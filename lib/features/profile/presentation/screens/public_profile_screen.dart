@@ -11,6 +11,7 @@ import 'package:artable_app/core/widgets/app_image.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
 import 'package:artable_app/core/widgets/secondary_outline_button.dart';
 import 'package:artable_app/features/profile/presentation/widgets/profile_reward_widgets.dart';
+import 'package:artable_app/features/settings/presentation/widgets/settings_widgets.dart';
 import 'package:artable_app/app/routes/app_routes.dart';
 import 'package:artable_app/features/auth/presentation/bloc/auth_cubit.dart';
 import 'package:artable_app/features/auth/data/models/user_info.dart';
@@ -514,11 +515,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       ],
                       if (isPrime) ...[
                         const SizedBox(width: 6),
-                        const Icon(
-                          Icons.diamond_rounded,
-                          color: Color(0xFF8B3DFF),
-                          size: 16,
-                        ),
+                        const PrimeBadge(compact: true),
                       ],
                     ],
                   ),
@@ -770,7 +767,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      '${topReel.first['views'] ?? topReel.first['viewsCount'] ?? 0}',
+                                      '${ReelHelpers.withLiveEngagement(topReel.first, reelsCubit.getVideo(topReel.first['id']?.toString() ?? ''))['views'] ?? topReel.first['views'] ?? topReel.first['viewsCount'] ?? 0}',
                                       style: const TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 10.5,
@@ -970,7 +967,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                                             color: Colors.white,
                                           ),
                                           Text(
-                                            '${r['views'] ?? r['viewsCount'] ?? 0}',
+                                            '${ReelHelpers.withLiveEngagement(r, reelsCubit.getVideo(r['id']?.toString() ?? ''))['views'] ?? r['views'] ?? r['viewsCount'] ?? 0}',
                                             style: const TextStyle(
                                               fontFamily: 'Inter',
                                               fontSize: 9,
@@ -1070,7 +1067,23 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       ),
                     ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 22),
+
+                  // Achievements Section
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Achievements',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
                 ],
               ),
             ),

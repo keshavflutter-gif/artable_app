@@ -490,9 +490,9 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
           initialThumb = await VideoThumbnailGenerator.extractFrameBytes(
             cleanVideo,
             timeMs: safeStart,
-            maxWidth: 360,
-            maxHeight: 360,
-            quality: 70,
+            maxWidth: 1080,
+            maxHeight: 1920,
+            quality: 92,
           );
         } catch (_) {}
       }

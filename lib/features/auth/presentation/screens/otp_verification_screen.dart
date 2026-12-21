@@ -87,6 +87,39 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     final auth = context.read<AuthCubit>();
     if (auth.isVerifyingOtp) return;
 
+    if (widget.from == 'forgot') {
+      final targetEmail =
+          (widget.email != null && widget.email!.trim().isNotEmpty)
+              ? widget.email!.trim()
+              : widget.destination.trim();
+      final resetToken = await auth.verifyForgotPasswordOtp(
+        email: targetEmail,
+        otp: otp,
+      );
+      if (!mounted) return;
+      if (resetToken == null || resetToken.isEmpty) {
+        setState(() => _hasError = true);
+        _clearOtp();
+        _showSnack(
+          auth.errorMessage ?? 'Invalid or expired code. Please try again.',
+          Colors.redAccent,
+        );
+        return;
+      }
+      setState(() => _hasError = false);
+      _showSnack(
+        'Code verified. Please set a new password.',
+        const Color(0xFF27AE60),
+      );
+      final encodedEmail = Uri.encodeComponent(targetEmail);
+      final encodedToken = Uri.encodeComponent(resetToken);
+      context.push(
+        '${AppRoutes.resetPassword}?email=$encodedEmail&token=$encodedToken',
+        extra: {'email': targetEmail, 'token': resetToken},
+      );
+      return;
+    }
+
     final effectiveVerifyId = _currentVerifyId.isNotEmpty
         ? _currentVerifyId
         : (auth.pendingVerifyId ?? '');
@@ -169,12 +202,32 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   Future<void> _resendOtp() async {
     final auth = context.read<AuthCubit>();
-    if (auth.isResendingOtp) return;
+    if (auth.isResendingOtp || auth.isSendingForgotPassword) return;
 
     final dest = widget.destination.trim();
     final targetEmail = (widget.email != null && widget.email!.trim().isNotEmpty)
         ? widget.email!.trim()
         : (dest.contains('@') ? dest : null);
+
+    if (widget.from == 'forgot' && targetEmail != null) {
+      final res = await auth.forgotPassword(email: targetEmail);
+      if (!mounted) return;
+      if (res != null && res.success) {
+        setState(() => _hasError = false);
+        _clearOtp();
+        _showSnack(
+          res.message.isNotEmpty ? res.message : 'OTP resent successfully',
+          const Color(0xFF27AE60),
+        );
+      } else {
+        _showSnack(
+          auth.errorMessage ?? res?.message ?? 'Failed to resend OTP',
+          Colors.redAccent,
+        );
+      }
+      return;
+    }
+
     // Backend PHONE resend requires phoneNumber (email alone is rejected).
     final targetPhone = _resolvePhoneNumber();
 
@@ -374,13 +427,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   GestureDetector(
                     onTap:
                         context.select<AuthCubit, bool>(
-                          (auth) => auth.isResendingOtp,
+                          (auth) =>
+                              auth.isResendingOtp ||
+                              auth.isSendingForgotPassword,
                         )
                         ? null
                         : _resendOtp,
                     child:
                         context.select<AuthCubit, bool>(
-                          (auth) => auth.isResendingOtp,
+                          (auth) =>
+                              auth.isResendingOtp ||
+                              auth.isSendingForgotPassword,
                         )
                         ? const SizedBox(
                             width: 18,

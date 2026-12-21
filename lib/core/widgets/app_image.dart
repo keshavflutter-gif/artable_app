@@ -173,13 +173,13 @@ class AppImage extends StatelessWidget {
     // Safe helper: convert dimension to cache int, guarding against infinity/NaN
     int? _safeCacheInt(double? v) {
       if (v == null || !v.isFinite || v <= 0) return null;
-      return (v * 2).toInt();
+      return (v * 3).toInt();
     }
 
-    final int? memW = fullResolution ? null : (_safeCacheInt(width) ?? 300);
+    final int? memW = fullResolution ? null : (_safeCacheInt(width) ?? 1080);
     final int? memH = fullResolution
         ? null
-        : (_safeCacheInt(height) ?? _safeCacheInt(width) ?? 300);
+        : (_safeCacheInt(height) ?? _safeCacheInt(width) ?? 1920);
 
     // 1. If we already have a real valid image thumbnail URL (remote or local), load it directly
     if (hasValidThumbnail && (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://'))) {
@@ -188,11 +188,11 @@ class AppImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
-        filterQuality: fullResolution ? FilterQuality.high : FilterQuality.low,
+        filterQuality: FilterQuality.high,
         memCacheWidth: memW,
         memCacheHeight: memH,
-        maxWidthDiskCache: fullResolution ? null : 600,
-        maxHeightDiskCache: fullResolution ? null : 800,
+        maxWidthDiskCache: fullResolution ? null : 1080,
+        maxHeightDiskCache: fullResolution ? null : 1920,
         fadeInDuration: const Duration(milliseconds: 150),
         fadeOutDuration: const Duration(milliseconds: 100),
         placeholder: (context, url) => _buildLoadingPlaceholder(),
@@ -216,8 +216,9 @@ class AppImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
-        cacheWidth: _safeCacheInt(width) ?? 300,
-        cacheHeight: _safeCacheInt(height) ?? _safeCacheInt(width) ?? 300,
+        filterQuality: FilterQuality.high,
+        cacheWidth: _safeCacheInt(width) ?? 1080,
+        cacheHeight: _safeCacheInt(height) ?? _safeCacheInt(width) ?? 1920,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
           if (wasSynchronouslyLoaded || frame != null) {
             return child;
@@ -446,8 +447,8 @@ class _VideoThumbnailViewState extends State<_VideoThumbnailView> {
                   data = await VideoThumbnail.thumbnailData(
                     video: f.path,
                     imageFormat: ImageFormat.JPEG,
-                    maxWidth: 240,
-                    quality: 65,
+                    maxWidth: 1080,
+                    quality: 92,
                     timeMs: t,
                   ).timeout(const Duration(milliseconds: 2000));
                   if (data != null && data.isNotEmpty) break;
@@ -461,8 +462,8 @@ class _VideoThumbnailViewState extends State<_VideoThumbnailView> {
                 data = await VideoThumbnail.thumbnailData(
                   video: src,
                   imageFormat: ImageFormat.JPEG,
-                  maxWidth: 512,
-                  quality: 80,
+                  maxWidth: 1080,
+                  quality: 92,
                   timeMs: t,
                 ).timeout(const Duration(milliseconds: 2000));
                 if (data != null && data.isNotEmpty) break;
@@ -504,8 +505,8 @@ class _VideoThumbnailViewState extends State<_VideoThumbnailView> {
                       data = await VideoThumbnail.thumbnailData(
                         video: tempVideoFile.path,
                         imageFormat: ImageFormat.JPEG,
-                        maxWidth: 512,
-                        quality: 80,
+                        maxWidth: 1080,
+                        quality: 92,
                         timeMs: t,
                       ).timeout(const Duration(milliseconds: 2000));
                       if (data != null && data.isNotEmpty) break;
