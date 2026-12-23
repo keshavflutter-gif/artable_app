@@ -9,7 +9,6 @@ import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/theme/app_gradients.dart';
 import 'package:artable_app/app/theme/app_text_styles.dart';
 import 'package:artable_app/app/routes/app_routes.dart';
-import 'package:artable_app/core/utils/mock_helpers.dart';
 import 'package:artable_app/core/utils/reel_helpers.dart';
 import 'package:artable_app/core/widgets/app_network_image.dart';
 
@@ -191,14 +190,6 @@ class CreatorInfoRow extends StatelessWidget {
         return;
       }
       String? targetUserId = reelUserId ?? (isSelf ? currentUserId : null);
-
-      if ((targetUserId == null || targetUserId.isEmpty) &&
-          displayHandle.isNotEmpty) {
-        final mockCreator = MockHelpers.creatorByHandle(displayHandle);
-        if (mockCreator != null) {
-          targetUserId = mockCreator['id']?.toString();
-        }
-      }
 
       if (targetUserId != null && targetUserId.isNotEmpty) {
         final route = '${AppRoutes.publicProfile}?id=$targetUserId';

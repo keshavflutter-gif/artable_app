@@ -152,6 +152,7 @@ class AuthRepository {
       refreshToken: response.refreshToken,
       userId: response.userInfo?.id,
       displayName: response.userInfo?.displayName,
+      authProvider: 'EMAIL',
     );
     await _persistUserProfile(response.userInfo);
 
@@ -178,6 +179,7 @@ class AuthRepository {
       refreshToken: response.refreshToken,
       userId: response.userInfo?.id,
       displayName: response.userInfo?.displayName,
+      authProvider: request.provider.toUpperCase(),
     );
     await _persistUserProfile(response.userInfo);
 
@@ -306,6 +308,7 @@ class AuthRepository {
         refreshToken: response.refreshToken,
         userId: response.userInfo?.id,
         displayName: response.userInfo?.displayName,
+        authProvider: 'EMAIL',
       );
       await _persistUserProfile(response.userInfo);
     }
@@ -439,6 +442,7 @@ class AuthRepository {
     final refreshToken = await _storageService.getRefreshToken();
     final userId = await _storageService.getUserId();
     final profileDetails = await _storageService.getProfileDetails();
+    final authProvider = await _storageService.getAuthProvider();
 
     if (sessionToken == null ||
         sessionToken.isEmpty ||
@@ -453,6 +457,7 @@ class AuthRepository {
       userId: userId,
       displayName: profileDetails?.displayName,
       profileDetails: profileDetails,
+      authProvider: authProvider,
     );
   }
 }
@@ -464,6 +469,7 @@ class StoredAuthSession {
     this.userId,
     this.displayName,
     this.profileDetails,
+    this.authProvider,
   });
 
   final String sessionToken;
@@ -471,4 +477,5 @@ class StoredAuthSession {
   final String? userId;
   final String? displayName;
   final StoredProfileDetails? profileDetails;
+  final String? authProvider;
 }

@@ -694,7 +694,7 @@ class _ClipFilmstripStripState extends State<_ClipFilmstripStrip> {
             width: double.infinity,
             height: double.infinity,
             gaplessPlayback: true,
-            filterQuality: FilterQuality.low,
+            filterQuality: FilterQuality.high,
           ),
         );
       }
@@ -711,7 +711,7 @@ class _ClipFilmstripStripState extends State<_ClipFilmstripStrip> {
           width: double.infinity,
           height: double.infinity,
           gaplessPlayback: true,
-          filterQuality: FilterQuality.low,
+          filterQuality: FilterQuality.high,
         ),
       );
     }
@@ -726,7 +726,7 @@ class _ClipFilmstripStripState extends State<_ClipFilmstripStrip> {
         width: double.infinity,
         height: double.infinity,
         gaplessPlayback: true,
-        filterQuality: FilterQuality.low,
+        filterQuality: FilterQuality.high,
       ),
     );
   }

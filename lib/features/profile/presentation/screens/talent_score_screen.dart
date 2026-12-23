@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:artable_app/app/theme/app_colors.dart';
-import 'package:artable_app/core/utils/mock_helpers.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
 import 'package:artable_app/features/profile/presentation/bloc/stats_cubit.dart';
@@ -36,7 +35,6 @@ class _TalentScoreScreenState extends State<TalentScoreScreen> {
   /// Prefer API overall sum; fallback to client sum of live videos.
   String _overallTalentScoreLabel({
     required ProfileStatsData? data,
-    required Map<String, dynamic> u,
   }) {
     if (data != null) {
       final api = data.overallTalentScore;
@@ -78,7 +76,6 @@ class _TalentScoreScreenState extends State<TalentScoreScreen> {
     final statsVm = context.watch<StatsCubit>();
     final data = statsVm.data;
     final isLoading = statsVm.isLoading;
-    final u = MockHelpers.currentUser;
 
     return AppScreen(
       child: Column(
@@ -123,16 +120,14 @@ class _TalentScoreScreenState extends State<TalentScoreScreen> {
                             // 1. Hero Overall Talent Score Gradient Banner
                             _buildHeroBanner(
                               data: data,
-                              u: u,
                               overallScore: _overallTalentScoreLabel(
                                 data: data,
-                                u: u,
                               ),
                             ),
                             const SizedBox(height: 20),
 
                             // 2. 2-Column Grid of 6 Metric Cards
-                            _buildMetricCardsGrid(data: data, u: u),
+                            _buildMetricCardsGrid(data: data),
                             const SizedBox(height: 26),
 
                             // 3. Rating Breakdown (1–10) Section
@@ -184,22 +179,19 @@ class _TalentScoreScreenState extends State<TalentScoreScreen> {
   // --- 1. Hero Overall Talent Score Gradient Banner (Exact Design Match) ---
   Widget _buildHeroBanner({
     required ProfileStatsData? data,
-    required Map<String, dynamic> u,
     required String overallScore,
   }) {
     final scoreStr = overallScore;
 
     final avgRating = data?.avgRatingLabel.isNotEmpty == true
         ? data!.avgRatingLabel
-        : (data != null ? data.avgRating.toStringAsFixed(1) : '7.3');
+        : (data != null ? data.avgRating.toStringAsFixed(1) : '0.0');
 
     final formattedVotes = data?.totalVotesLabel.isNotEmpty == true
         ? data!.totalVotesLabel
         : (data != null
             ? _formatNumberWithCommas(data.totalVotes.toInt())
-            : ((u['votes'] ?? 1840).toString() == '1840'
-                ? '1,840'
-                : (u['votes'] ?? 1840).toString()));
+            : '0');
 
     final trendStr = _formatRatingTrend(data?.ratingTrend);
 
@@ -311,28 +303,27 @@ class _TalentScoreScreenState extends State<TalentScoreScreen> {
   // --- 2. 2-Column Grid of 6 Metric Cards ---
   Widget _buildMetricCardsGrid({
     required ProfileStatsData? data,
-    required Map<String, dynamic> u,
   }) {
-    final won = data?.stats.wins ?? u['challengesWon'] ?? 1;
-    final videos = data?.stats.totalVideos ?? u['videos'] ?? 9;
+    final won = data?.stats.wins ?? 0;
+    final videos = data?.stats.totalVideos ?? 0;
 
     final winRate = data != null
         ? (data.winRate > 0
             ? '${data.winRate.round()}%'
             : (videos > 0 ? '${((won / videos) * 100).round()}%' : '0%'))
-        : '${((won as num) / (videos as num) * 100).round()}%';
+        : '0%';
 
     final earnings = data != null
         ? data.stats.rewardEarnings.toInt().toString()
-        : ((won as num) * 420).toString();
+        : '0';
 
     final views = data != null
         ? _formatCompactNumber(data.stats.totalViews)
-        : '128K';
+        : '0';
 
     final likes = data != null
         ? _formatCompactNumber(data.stats.totalLikes)
-        : (u['likes'] ?? '86K').toString();
+        : '0';
 
     final metrics = [
       {

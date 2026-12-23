@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:artable_app/app/routes/app_routes.dart';
 import 'package:artable_app/app/theme/app_gradients.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
@@ -199,51 +201,69 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       ),
                       itemBuilder: (context, index) {
                         final topic = _topics[index];
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFECE8F5), width: 1.2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF5E2EAA).withValues(alpha: 0.03),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFF3EAFD),
-                                  shape: BoxShape.circle,
+                        final topicId = topic['id'] as String;
+                        return GestureDetector(
+                          onTap: () {
+                            switch (topicId) {
+                              case 'challenges':
+                                context.go('${AppRoutes.challenges}?tab=active');
+                              case 'studio':
+                                context.push(AppRoutes.studioStart);
+                              case 'rewards':
+                                context.push(AppRoutes.wallet);
+                              case 'prime':
+                                context.push(AppRoutes.membershipPlan);
+                              case 'privacy':
+                                context.push(AppRoutes.privacySettings);
+                            }
+                          },
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: const Color(0xFFECE8F5), width: 1.2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF5E2EAA).withValues(alpha: 0.03),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
                                 ),
-                                child: Icon(
-                                  topic['icon'] as IconData,
-                                  color: const Color(0xFF8B3DFF),
-                                  size: 18,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                                child: Text(
-                                  topic['title'] as String,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontFamily: 'Poppins',
-                                    color: Color(0xFF241E38),
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 11,
-                                    height: 1.2,
+                              ],
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFF3EAFD),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    topic['icon'] as IconData,
+                                    color: const Color(0xFF8B3DFF),
+                                    size: 18,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 8),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  child: Text(
+                                    topic['title'] as String,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      color: Color(0xFF241E38),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       },

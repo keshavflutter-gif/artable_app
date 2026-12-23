@@ -11,6 +11,7 @@ import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/theme/app_typography.dart';
 import 'package:artable_app/core/utils/challenge_helpers.dart';
 import 'package:artable_app/core/utils/formatters.dart';
+import 'package:artable_app/core/utils/studio_permission_helper.dart';
 import 'package:artable_app/app/routes/app_routes.dart';
 import 'package:artable_app/features/shell/presentation/widgets/app_shell.dart';
 import 'package:artable_app/core/widgets/gradient_button.dart';
@@ -29,6 +30,7 @@ class SubmitEntryScreen extends StatefulWidget {
 
 class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
   bool _pickingGallery = false;
+  bool _checkingCameraPermission = false;
 
   @override
   void initState() {
@@ -131,37 +133,15 @@ class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
     try {
       final cId = widget.challengeId ?? challenge['id']?.toString() ?? '';
       final detail = context.read<ChallengesCubit>().getChallengeDetail(cId);
-      final rawMax = challenge['maxVideoDuration'] ??
-          challenge['maxDuration'] ??
-          challenge['maxDurationSeconds'] ??
-          60;
-      final parsedMax =
-          rawMax is num ? rawMax.toInt() : int.tryParse(rawMax.toString()) ?? 60;
-      final maxSeconds = parsedMax > 0 ? parsedMax : 60;
 
       final file = await ImagePicker().pickVideo(
         source: ImageSource.gallery,
-        maxDuration: Duration(seconds: maxSeconds),
       );
       if (file == null || !mounted) return;
 
       final persistedPath = await _persistGalleryVideo(file);
       final duration = await _probeVideoDuration(persistedPath);
       if (!mounted) return;
-
-      if (duration != null &&
-          maxSeconds > 0 &&
-          duration.inSeconds > maxSeconds + 1) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Video is too long. Max allowed is $maxSeconds sec.',
-            ),
-            backgroundColor: Colors.deepOrange,
-          ),
-        );
-        return;
-      }
 
       final realChallengeId =
           (detail?.id != null && detail!.id.isNotEmpty) ? detail.id : cId;
@@ -253,35 +233,43 @@ class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
                         GradientButton(
                           label: 'Record Video in App Studio',
                           icon: const Icon(Icons.videocam_outlined, size: 18, color: Colors.white),
-                          onPressed: () {
-                            final cId = widget.challengeId ?? challenge['id']?.toString() ?? '';
-                            final challengesCubit = context.read<ChallengesCubit>();
-                            final detail = challengesCubit.getChallengeDetail(cId);
+                          onPressed: _checkingCameraPermission
+                              ? null
+                              : () async {
+                                  setState(() => _checkingCameraPermission = true);
+                                  final allowed = await StudioPermissionHelper.ensureCameraAndMicPermission(context);
+                                  if (!context.mounted) return;
+                                  setState(() => _checkingCameraPermission = false);
+                                  if (!allowed) return;
 
-                            final realChallengeId = (detail?.id != null && detail!.id.isNotEmpty)
-                                ? detail.id
-                                : cId;
-                            String? realCategoryId;
-                            if (detail?.category?.id != null && detail!.category!.id.isNotEmpty) {
-                              realCategoryId = detail.category!.id;
-                            } else if (challenge['categoryId'] != null &&
-                                challenge['categoryId'].toString() != realChallengeId) {
-                              realCategoryId = challenge['categoryId'].toString();
-                            }
-                            if (realCategoryId == realChallengeId) {
-                              realCategoryId = null;
-                            }
+                                  final cId = widget.challengeId ?? challenge['id']?.toString() ?? '';
+                                  final challengesCubit = context.read<ChallengesCubit>();
+                                  final detail = challengesCubit.getChallengeDetail(cId);
 
-                            final studioCubit = context.read<StudioCubit>();
-                            studioCubit.prepareFreshRecording();
-                            studioCubit.setVideoSubmissionDetails(
-                              title: '',
-                              challengeId: realChallengeId,
-                              categoryId: realCategoryId,
-                            );
+                                  final realChallengeId = (detail?.id != null && detail!.id.isNotEmpty)
+                                      ? detail.id
+                                      : cId;
+                                  String? realCategoryId;
+                                  if (detail?.category?.id != null && detail!.category!.id.isNotEmpty) {
+                                    realCategoryId = detail.category!.id;
+                                  } else if (challenge['categoryId'] != null &&
+                                      challenge['categoryId'].toString() != realChallengeId) {
+                                    realCategoryId = challenge['categoryId'].toString();
+                                  }
+                                  if (realCategoryId == realChallengeId) {
+                                    realCategoryId = null;
+                                  }
 
-                            context.push('${AppRoutes.studioCamera}?id=$realChallengeId');
-                          },
+                                  final studioCubit = context.read<StudioCubit>();
+                                  studioCubit.prepareFreshRecording();
+                                  studioCubit.setVideoSubmissionDetails(
+                                    title: '',
+                                    challengeId: realChallengeId,
+                                    categoryId: realCategoryId,
+                                  );
+
+                                  context.push('${AppRoutes.studioCamera}?id=$realChallengeId');
+                                },
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(

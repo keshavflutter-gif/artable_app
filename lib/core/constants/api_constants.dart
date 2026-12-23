@@ -56,6 +56,7 @@ class ApiConstants {
   static const String search = '/app/search';
   static const String music = '/app/music';
   static String musicById(String id) => '/app/music/$id';
+  static String musicSave(String id) => '/app/music/$id/save';
 
   static const String settingsPrivacy = '/app/settings/privacy';
   static const String settingsNotifications = '/app/settings/notifications';

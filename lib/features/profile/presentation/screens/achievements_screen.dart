@@ -6,7 +6,6 @@ import 'package:artable_app/app/theme/app_text_styles.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
 import 'package:artable_app/features/profile/presentation/bloc/achievements_cubit.dart';
-import 'package:artable_app/data/datasources/mock_data.dart';
 import 'package:artable_app/features/profile/data/models/achievements_response.dart';
 
 class AchievementsScreen extends StatefulWidget {
@@ -33,28 +32,14 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     final data = achievementsVm.data;
     final isLoading = achievementsVm.isLoading && !achievementsVm.hasLoaded;
 
-    // Fallback Mock Creator Level logic if API data not yet loaded
-    final earnedCount = data?.earnedCount ??
-        MockData.BADGES.where((b) => b['earned'] == true).length;
-    final totalCount = data?.totalCount ?? MockData.BADGES.length;
-
-    final levelIndex = (earnedCount / 3)
-        .floor()
-        .clamp(0, MockData.CREATOR_LEVELS.length - 1);
-    final defaultLevel = MockData.CREATOR_LEVELS[levelIndex];
-    final defaultNextLevel = levelIndex + 1 < MockData.CREATOR_LEVELS.length
-        ? MockData.CREATOR_LEVELS[levelIndex + 1]
-        : null;
-    final defaultNextMilestoneCount = (levelIndex + 1) * 3;
-    final defaultNextMilestoneString = defaultNextLevel != null
-        ? '$defaultNextLevel at $defaultNextMilestoneCount badges'
-        : null;
+    final earnedCount = data?.earnedCount ?? 0;
+    final totalCount = data?.totalCount ?? 0;
 
     final level = data?.levelCard?.value.isNotEmpty == true
         ? data!.levelCard!.value
         : (data?.currentLevel.isNotEmpty == true
             ? data!.currentLevel
-            : defaultLevel);
+            : 'Level 1');
 
     final earnedLabel = data?.levelCard?.earnedLabel.isNotEmpty == true
         ? data!.levelCard!.earnedLabel
@@ -70,19 +55,12 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
         ? data!.levelCard!.nextMilestone
         : (data?.nextMilestone.isNotEmpty == true
             ? data!.nextMilestone
-            : defaultNextMilestoneString);
+            : null);
 
     final nextMilestoneText =
         data?.levelCard?.nextMilestoneText.isNotEmpty == true
             ? data!.levelCard!.nextMilestoneText
             : 'Next Milestone';
-
-    const defaultCategories = [
-      ('participation', 'Participation'),
-      ('winner', 'Winner'),
-      ('referral', 'Referral'),
-      ('activity', 'Activity'),
-    ];
 
     final hasApiGroups = data != null && data.groups.isNotEmpty;
 
@@ -121,20 +99,26 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
 
                           const SizedBox(height: 24),
 
-                          // 2. Badge Groups (from API) or Fallback Categories (Mock Data)
+                          // 2. Badge Groups (from API)
                           if (hasApiGroups) ...[
                             for (final group in data.groups) ...[
                               _buildApiGroupSection(group: group),
                               const SizedBox(height: 20),
                             ],
                           ] else ...[
-                            for (final cat in defaultCategories) ...[
-                              _buildCategorySection(
-                                categoryKey: cat.$1,
-                                categoryTitle: cat.$2,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 40),
+                              child: Center(
+                                child: Text(
+                                  'No badges yet',
+                                  style: AppTextStyles.body.copyWith(
+                                    fontSize: 14,
+                                    color: const Color(0xFF8E82A6),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                              const SizedBox(height: 20),
-                            ],
+                            ),
                           ],
 
                           const SizedBox(height: 36),
@@ -316,58 +300,15 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     );
   }
 
-  // --- Mock Data Fallback Category Section with 3-Column Grid ---
-  Widget _buildCategorySection({
-    required String categoryKey,
-    required String categoryTitle,
-  }) {
-    final badges = MockData.BADGES
-        .where((b) => b['category'] == categoryKey)
-        .toList();
-
-    if (badges.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          categoryTitle,
-          style: AppTextStyles.displayBold.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
-        const SizedBox(height: 12),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: badges.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 12,
-            childAspectRatio: 0.68,
-          ),
-          itemBuilder: (context, index) {
-            final badge = badges[index];
-            return _AchievementBadgeCard(badge: badge);
-          },
-        ),
-      ],
-    );
-  }
 }
 
 // --- Individual Achievement Badge Card ---
 class _AchievementBadgeCard extends StatelessWidget {
   const _AchievementBadgeCard({
-    this.item,
-    this.badge,
+    required this.item,
   });
 
-  final AchievementBadgeItem? item;
-  final Map<String, dynamic>? badge;
+  final AchievementBadgeItem item;
 
   IconData _getBadgeIcon(String icon) {
     switch (icon.toLowerCase()) {
@@ -395,12 +336,11 @@ class _AchievementBadgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isEarned = item != null ? item!.isEarned : (badge?['earned'] == true);
-    final iconName = item?.icon ?? (badge?['icon'] as String?) ?? 'medal';
-    final name = item?.title ?? (badge?['name'] as String?) ?? '';
-    final description =
-        item?.description ?? (badge?['description'] as String?) ?? '';
-    final imageUrl = item?.imageUrl ?? (badge?['imageUrl'] as String?);
+    final isEarned = item.isEarned;
+    final iconName = item.icon;
+    final name = item.title;
+    final description = item.description;
+    final imageUrl = item.imageUrl;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),

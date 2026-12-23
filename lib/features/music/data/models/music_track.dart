@@ -89,6 +89,7 @@ class MusicTrack {
           : secondary.category,
       waveform:
           primary.waveform.isNotEmpty ? primary.waveform : secondary.waveform,
+      saved: primary.saved || secondary.saved,
     );
   }
 
@@ -101,6 +102,7 @@ class MusicTrack {
     this.audioUrl = '',
     this.category = 'All',
     this.waveform = const [],
+    this.saved = false,
   });
 
   final String id;
@@ -111,6 +113,7 @@ class MusicTrack {
   final String audioUrl;
   final String category;
   final List<int> waveform;
+  final bool saved;
 
   MusicTrack copyWith({
     String? id,
@@ -121,6 +124,7 @@ class MusicTrack {
     String? audioUrl,
     String? category,
     List<int>? waveform,
+    bool? saved,
   }) {
     return MusicTrack(
       id: id ?? this.id,
@@ -131,6 +135,7 @@ class MusicTrack {
       audioUrl: audioUrl ?? this.audioUrl,
       category: category ?? this.category,
       waveform: waveform ?? this.waveform,
+      saved: saved ?? this.saved,
     );
   }
 
@@ -351,6 +356,9 @@ class MusicTrack {
           json['genre']?.toString() ??
           'All',
       waveform: waveform,
+      saved: json['saved'] == true ||
+          json['isSaved'] == true ||
+          json['isFavorite'] == true,
     );
   }
 }

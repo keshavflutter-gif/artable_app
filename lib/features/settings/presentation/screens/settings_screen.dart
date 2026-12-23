@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:artable_app/core/utils/mock_helpers.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
 import 'package:artable_app/features/settings/presentation/widgets/settings_widgets.dart';
@@ -17,14 +16,16 @@ class SettingsScreen extends StatelessWidget {
     final currentUser = context.select<AuthCubit, Map<String, dynamic>>(
       (vm) => vm.currentUser,
     );
-    final u = MockHelpers.currentUser;
+    final isSocialLogin = context.select<AuthCubit, bool>(
+      (vm) => vm.isSocialLogin,
+    );
     final name = userName;
     final handle = (currentUser['handle'] as String?)?.isNotEmpty == true
         ? currentUser['handle'] as String
-        : u['handle'] as String;
+        : '';
     final avatarUrl = (currentUser['avatarUrl'] as String?)?.isNotEmpty == true
         ? currentUser['avatarUrl'] as String
-        : u['avatarUrl'] as String;
+        : '';
     final email = (currentUser['email'] ??
             currentUser['userEmail'] ??
             currentUser['mail'] ??
@@ -76,17 +77,18 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    SettingsGroup(
-                      title: 'Security',
-                      children: [
-                        SettingsMenuItem(
-                          icon: Icons.lock_outline,
-                          title: 'Change Password',
-                          subtitle: 'Keep your account secure',
-                          route: '/change-password',
-                        ),
-                      ],
-                    ),
+                    if (!isSocialLogin)
+                      SettingsGroup(
+                        title: 'Security',
+                        children: [
+                          SettingsMenuItem(
+                            icon: Icons.lock_outline,
+                            title: 'Change Password',
+                            subtitle: 'Keep your account secure',
+                            route: '/change-password',
+                          ),
+                        ],
+                      ),
                     SettingsGroup(
                       title: 'Notifications & Privacy',
                       children: [

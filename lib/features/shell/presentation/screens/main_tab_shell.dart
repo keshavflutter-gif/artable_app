@@ -83,6 +83,7 @@ class _MainTabShellState extends State<MainTabShell> {
       setState(() {
         _currentIndex = 0;
       });
+      context.go(AppRoutes.home);
       return;
     }
 

@@ -89,4 +89,26 @@ class MusicRepository {
 
     return null;
   }
+
+  Future<bool?> toggleSaveMusic({
+    required String id,
+    String? sessionToken,
+    String? refreshToken,
+  }) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return null;
+
+    final response = await _apiClient.post(
+      ApiConstants.musicSave(cleanId),
+      headers: ApiResponseHelpers.authHeaders(
+        sessionToken: sessionToken,
+        refreshToken: refreshToken,
+      ),
+    );
+
+    final data = ApiResponseHelpers.dataAsMap(response);
+    final savedVal = data?['saved'] ?? response['saved'];
+    if (savedVal is bool) return savedVal;
+    return null;
+  }
 }

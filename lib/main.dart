@@ -62,7 +62,7 @@ void main() async {
     debugPrint('DeepLinkService init warning: $e');
   }
 
-  // 7. Initialize application
+  // 7. Initialize application  
   runApp(const ArtableApp());
 
   // 8. Background warm-up after first frame (does not block Home)

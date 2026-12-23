@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/theme/app_gradients.dart';
@@ -36,6 +37,7 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
   String _query = '';
   String? _playingTrackId;
   final _likedIds = <String>{};
+  static const _likedPrefsKey = 'studio_liked_music_ids';
 
   List<FreeToUseTrack> _libraryTracks = [];
   bool _isLoadingLibrary = false;
@@ -55,8 +57,68 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
         ? cached
         : MusicApiService.fallbackTracks;
     _isInitialLoad = false;
+    unawaited(_loadSavedLikes());
     _loadTracks();
     unawaited(_loadLibraryTracks());
+  }
+
+  Future<void> _loadSavedLikes() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedList = prefs.getStringList(_likedPrefsKey) ?? const [];
+      if (!mounted || savedList.isEmpty) return;
+      setState(() {
+        _likedIds.addAll(savedList);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _persistLikes() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_likedPrefsKey, _likedIds.toList());
+    } catch (_) {}
+  }
+
+  Future<void> _toggleLikeTrack(FreeToUseTrack track) async {
+    final wasLiked = _likedIds.contains(track.id);
+    setState(() {
+      if (wasLiked) {
+        _likedIds.remove(track.id);
+      } else {
+        _likedIds.add(track.id);
+      }
+    });
+    unawaited(_persistLikes());
+
+    if (!track.id.startsWith('lib_')) return;
+    final rawId = track.id.substring(4).trim();
+    if (rawId.isEmpty) return;
+
+    try {
+      String? sessionToken;
+      String? refreshToken;
+      try {
+        final auth = context.read<AuthCubit>();
+        sessionToken = auth.sessionToken;
+        refreshToken = auth.refreshToken;
+      } catch (_) {}
+
+      final serverSaved = await _repository().toggleSaveMusic(
+        id: rawId,
+        sessionToken: sessionToken,
+        refreshToken: refreshToken,
+      );
+      if (!mounted || serverSaved == null) return;
+      setState(() {
+        if (serverSaved) {
+          _likedIds.add(track.id);
+        } else {
+          _likedIds.remove(track.id);
+        }
+      });
+      unawaited(_persistLikes());
+    } catch (_) {}
   }
 
   void _initAudioPlayer() {
@@ -136,6 +198,8 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
         refreshToken: refreshToken,
       );
 
+      final apiSavedIds = <String>{};
+      final apiUnsavedIds = <String>{};
       final converted = items.map((m) {
         // Prefix ids so library tracks never collide with FreeToUse catalog ids.
         // Default duration when API omits it — duration 0 crashes selection/clamp.
@@ -143,6 +207,11 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
         final id = rawId.isEmpty
             ? 'lib_${m.title.hashCode}'
             : (rawId.startsWith('lib_') ? rawId : 'lib_$rawId');
+        if (m.saved) {
+          apiSavedIds.add(id);
+        } else {
+          apiUnsavedIds.add(id);
+        }
         return FreeToUseTrack(
           id: id,
           title: m.title,
@@ -158,8 +227,11 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
       if (mounted) {
         setState(() {
           _libraryTracks = converted;
+          _likedIds.removeAll(apiUnsavedIds);
+          _likedIds.addAll(apiSavedIds);
           _isLoadingLibrary = false;
         });
+        unawaited(_persistLikes());
       }
     } catch (e) {
       if (mounted) {
@@ -366,8 +438,11 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
 
     final filtered = _filtered;
     final isLibraryActive = _activeCategory.toLowerCase() == 'music library';
+    final isAllActive = _activeCategory == 'All';
     final showSkeleton = (_isInitialLoad && _tracks.isEmpty) ||
-        (isLibraryActive && _isLoadingLibrary && _libraryTracks.isEmpty);
+        ((isLibraryActive || isAllActive) &&
+            _isLoadingLibrary &&
+            _libraryTracks.isEmpty);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -561,15 +636,7 @@ class _StudioMusicScreenState extends State<StudioMusicScreen>
                                     playing: isPlaying,
                                     liked: isLiked,
                                     onPlay: () => _togglePlayTrack(t),
-                                    onLike: () {
-                                      setState(() {
-                                        if (isLiked) {
-                                          _likedIds.remove(t.id);
-                                        } else {
-                                          _likedIds.add(t.id);
-                                        }
-                                      });
-                                    },
+                                    onLike: () => _toggleLikeTrack(t),
                                     onUse: () => _openTrimmer(t),
                                     onSelect: () => _openTrimmer(t),
                                   );

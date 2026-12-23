@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:artable_app/app/routes/app_routes.dart';
 import 'package:artable_app/app/theme/app_gradients.dart';
-import 'package:artable_app/core/utils/mock_helpers.dart';
 import 'package:artable_app/core/widgets/app_image.dart';
 import 'package:artable_app/features/winners/data/models/winners_response.dart';
 import 'package:artable_app/features/winners/presentation/bloc/winners_cubit.dart';
@@ -22,37 +22,64 @@ class WinnerDetailScreen extends StatelessWidget {
       } catch (_) {}
     }
 
-    Map<String, dynamic>? mockW;
-    if (winnerItem == null && winnerId != null) {
-      mockW = MockHelpers.winnerById(winnerId);
-    }
+    final String? userId = winnerItem?.winner?.id ?? winnerItem?.userId;
+    final String? challengeId = winnerItem?.challenge?.id ?? winnerItem?.challengeId;
 
-    final String? userId = winnerItem?.winner?.id ?? (mockW != null ? mockW['userId']?.toString() : null);
-    final String? challengeId = winnerItem?.challenge?.id ?? (mockW != null ? mockW['challengeId']?.toString() : null);
+    final userName = winnerItem?.displayName ?? 'Winner';
+    final userHandle = winnerItem?.displayHandle ?? '';
+    final userAvatar = winnerItem?.displayAvatar ?? '';
+    final heroImage = winnerItem?.displayBannerUrl ?? '';
+    final challengeTitle = winnerItem?.displayChallengeTitle ?? '';
+    final prizeText = winnerItem?.displayPrize ?? '';
+    final positionText = winnerItem?.displayRankLabel ?? '#1';
 
-    final mockUser = userId != null ? MockHelpers.creatorById(userId) : null;
-    final mockChallenge = challengeId != null ? MockHelpers.challengeById(challengeId) : null;
+    final avgRating = winnerItem?.displayRating ?? '0.0';
+    final totalVotes = (winnerItem?.stats?.ratingCount ?? winnerItem?.totalVotes ?? 0).toString();
 
-    final userName = winnerItem?.displayName ?? (mockUser?['name'] as String?) ?? 'Winner';
-    final userHandle = winnerItem?.displayHandle ?? (mockUser?['handle'] as String?) ?? '';
-    final userAvatar = winnerItem?.displayAvatar ?? (mockUser?['avatarUrl'] as String?) ?? 'https://i.pravatar.cc/120?u=winner';
-    final heroImage = winnerItem?.displayBannerUrl ?? 'https://images.unsplash.com/photo-1503919545889-aef636e10ad4?w=600&auto=format&fit=crop&q=80';
-    final challengeTitle = winnerItem?.displayChallengeTitle ?? (mockChallenge?['title'] as String?) ?? 'MONTHLY MEGA DANCE BATTLE';
-    final prizeText = winnerItem?.displayPrize ?? (mockW?['prize'] as String?) ?? '₹2,500 + Champion Badge';
-    final positionText = winnerItem?.displayRankLabel ?? (mockW != null ? '#${mockW['rank'] ?? 1}' : '#1');
-
-    final avgRating = winnerItem?.displayRating ??
-        (mockW != null ? (mockW['avgRating'] as num? ?? 9.4).toStringAsFixed(1) : '9.4');
-
-    final totalVotes = (winnerItem?.stats?.ratingCount ?? mockW?['totalVotes'] as num? ?? 8420).toString();
-
-    final winDate = winnerItem?.wonOn ?? (mockW?['winDate'] as String? ?? '2026-08-21');
+    final winDate = winnerItem?.wonOn ?? winnerItem?.winDate ?? '';
     final talentScore = avgRating;
 
-    final reel = mockW != null ? MockHelpers.reelById(mockW['reelId'] as String?) : null;
-    final viewsCount = (winnerItem?.stats?.views ?? (reel?['views'] as num?)?.toInt() ?? 0).toString();
-    final likesCount = (winnerItem?.stats?.likes ?? (reel?['likes'] as num?)?.toInt() ?? 0).toString();
-    final videoThumbnail = winnerItem?.entry?.thumbnailUrl ?? (reel?['imageUrl'] as String?) ?? heroImage;
+    final viewsCount = (winnerItem?.stats?.views ?? 0).toString();
+    final likesCount = (winnerItem?.stats?.likes ?? 0).toString();
+    final videoThumbnail =
+        (winnerItem?.entry?.thumbnailUrl != null &&
+                winnerItem!.entry!.thumbnailUrl!.trim().isNotEmpty)
+            ? winnerItem.entry!.thumbnailUrl!.trim()
+            : heroImage;
+
+    void openWinningVideo() {
+      final entryId = (winnerItem?.entry?.id ?? winnerItem?.reelId ?? '').trim();
+      final videoUrl = (winnerItem?.entry?.videoUrl ?? '').trim();
+      if (entryId.isEmpty && videoUrl.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Winning video is not available')),
+        );
+        return;
+      }
+
+      final reelData = <String, dynamic>{
+        'id': entryId,
+        'title': winnerItem?.entry?.title ?? challengeTitle,
+        'videoUrl': videoUrl,
+        'thumbnailUrl': videoThumbnail,
+        'imageUrl': videoThumbnail,
+        'creator': userName,
+        'handle': userHandle,
+        'avatarUrl': userAvatar,
+        'userId': userId ?? '',
+        'challengeId': challengeId ?? '',
+        'challengeTitle': challengeTitle,
+        'views': winnerItem?.stats?.views ?? 0,
+        'likes': winnerItem?.stats?.likes ?? 0,
+        'rating': winnerItem?.stats?.rating ?? winnerItem?.avgRating ?? 0.0,
+        'ratingCount': winnerItem?.stats?.ratingCount ?? winnerItem?.totalVotes ?? 0,
+        'isLiked': winnerItem?.stats?.isLiked ?? false,
+      };
+      final target = entryId.isNotEmpty
+          ? '${AppRoutes.reelsFeed}?id=${Uri.encodeComponent(entryId)}'
+          : AppRoutes.reelsFeed;
+      context.push(target, extra: reelData);
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -307,9 +334,11 @@ class WinnerDetailScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   
                   // Video Thumbnail Container
-                  AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Stack(
+                  GestureDetector(
+                    onTap: openWinningVideo,
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Stack(
                       fit: StackFit.expand,
                       children: [
                         // Thumbnail Image
@@ -381,6 +410,7 @@ class WinnerDetailScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  ),
                   const SizedBox(height: 16),
                   
                   // Watch Video Button
@@ -400,14 +430,7 @@ class WinnerDetailScreen extends StatelessWidget {
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: () {
-                          if (reel != null) {
-                            final id = reel['id']?.toString() ?? '';
-                            if (id.isNotEmpty) {
-                              context.push('/reels-feed?id=$id', extra: reel);
-                            }
-                          }
-                        },
+                        onTap: openWinningVideo,
                         borderRadius: BorderRadius.circular(27),
                         child: const Center(
                           child: Text(

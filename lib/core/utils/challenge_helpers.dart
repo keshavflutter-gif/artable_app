@@ -46,19 +46,19 @@ String formatDate(String endDateIso) {
 }
 
 String challengeDateLabel(Map<String, dynamic> challenge) {
+  final status =
+      (challenge['status'] as String? ?? 'active').toLowerCase().trim();
+  final endDate = challenge['endDate'] as String? ?? '';
+  if (status == 'completed' || status == 'ended' || status == 'closed') {
+    return endDate.isNotEmpty ? 'Ended ${formatDate(endDate)}' : 'Ended';
+  }
   if (challenge['daysLeftLabel'] is String &&
       (challenge['daysLeftLabel'] as String).isNotEmpty) {
     return challenge['daysLeftLabel'] as String;
   }
-  final status = (challenge['status'] as String? ?? 'active').toLowerCase();
-  final endDate = challenge['endDate'] as String? ?? '';
   if (endDate.isEmpty) return 'Active';
   final remaining = daysRemaining(endDate);
   switch (status) {
-    case 'completed':
-    case 'ended':
-    case 'closed':
-      return endDate.isNotEmpty ? 'Ended ${formatDate(endDate)}' : 'Ended';
     case 'upcoming':
       return 'Starts ${formatDate(endDate)}';
     default:

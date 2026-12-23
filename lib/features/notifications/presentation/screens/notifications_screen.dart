@@ -336,13 +336,12 @@ class _NotificationTile extends StatelessWidget {
     final read = n['read'] as bool? ?? true;
     final avatarUrl = n['avatarUrl']?.toString();
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GestureDetector(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        behavior: HitTestBehavior.opaque,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: read ? Colors.white : AppColors.inputBg,

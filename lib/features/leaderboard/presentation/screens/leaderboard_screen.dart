@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:artable_app/app/routes/app_routes.dart';
 import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/theme/app_text_styles.dart';
-import 'package:artable_app/core/utils/mock_helpers.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
 import 'package:artable_app/core/widgets/app_image.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
@@ -505,7 +504,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     required List<Map<String, dynamic>> fallbackRankings,
     String? profileScoreStr,
   }) {
-    final you = MockHelpers.currentUser;
     final int rank;
     final String name;
     final String avatarUrl;
@@ -528,15 +526,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       final user = auth.currentUser;
       final rawName = auth.fullName.isNotEmpty
           ? auth.fullName
-          : (user['name']?.toString() ?? you['name'] as String);
-      name = rawName.isNotEmpty ? rawName : (you['name'] as String);
+          : (user['name']?.toString() ?? '');
+      name = rawName.isNotEmpty ? rawName : 'You';
       final rawAvatar =
           user['avatarUrl']?.toString() ??
           user['profilePhotoUrl']?.toString() ??
-          (you['avatarUrl'] as String);
-      avatarUrl = rawAvatar.isNotEmpty
-          ? rawAvatar
-          : (you['avatarUrl'] as String);
+          '';
+      avatarUrl = rawAvatar;
       final rawCat =
           user['talentCategory']?.toString() ??
           user['category']?.toString() ??

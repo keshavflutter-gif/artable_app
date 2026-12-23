@@ -127,10 +127,6 @@ class StudioHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxDuration = challenge['maxVideoDuration'] != null
-        ? '${challenge['maxVideoDuration']}'
-        : '60';
-
     final categoryStr = (challenge['category'] as String?)?.trim() ?? '';
     final prizeStr = AppFormatters.toRupeeLabel(
       (challenge['prize'] as String?)?.trim() ?? '',
@@ -219,30 +215,6 @@ class StudioHeroCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.access_time, size: 12, color: Colors.white),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Max $maxDuration sec',
-                          style: AppTextStyles.divider115.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   Text(
                     'Ready to record your talent?',
                     style: AppTextStyles.hint12.copyWith(

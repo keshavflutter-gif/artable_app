@@ -36,7 +36,6 @@ class StudioCameraScreen extends StatefulWidget {
 
 class _StudioCameraScreenState extends State<StudioCameraScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  static const _maxSeconds = 60;
   static const _ringLength = 264.0;
 
   List<CameraDescription> _cameras = [];
@@ -66,6 +65,17 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
   bool _isStoppingRecording = false;
   bool _isFilterSheetOpen = false;
   VoidCallback? _cameraValueListener;
+  double _minZoom = 1.0;
+  double _maxZoom = 1.0;
+  double _currentZoom = 1.0;
+  double _baseZoom = 1.0;
+  Offset? _focusIndicatorOffset;
+  Timer? _focusIndicatorTimer;
+  Timer? _zoomBadgeTimer;
+  bool _showZoomBadge = false;
+  bool _isSettingZoom = false;
+  double? _pendingZoom;
+  DateTime? _lastFocusTapAt;
 
   Map<String, dynamic> get _challenge {
     final cid = widget.challengeId?.trim() ?? '';
@@ -128,6 +138,8 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
     WidgetsBinding.instance.removeObserver(this);
     _studioSubscription?.cancel();
     _timer?.cancel();
+    _focusIndicatorTimer?.cancel();
+    _zoomBadgeTimer?.cancel();
     _secondsNotifier.dispose();
     _spinController.dispose();
     _detachCameraListener();
@@ -264,7 +276,11 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
   bool _isIgnorableCameraError(String? error) {
     if (error == null || error.isEmpty) return false;
     final lower = error.toLowerCase();
-    return lower.contains('flash') || lower.contains('no flash unit');
+    return lower.contains('flash') ||
+        lower.contains('no flash unit') ||
+        lower.contains('focus') ||
+        lower.contains('metering') ||
+        lower.contains('canceled');
   }
 
   Future<void> _disableFlashBeforeFrontSwitch(CameraController controller) async {
@@ -285,10 +301,12 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
     _cameraValueListener = () {
       if (!mounted || !controller.value.hasError) return;
       final error = controller.value.errorDescription;
+      debugPrint('[STUDIO_CAMERA][CONTROLLER_ERROR] $error');
       if (_isIgnorableCameraError(error)) {
+        final isFlashErr = (error ?? '').toLowerCase().contains('flash');
         if (mounted) {
           setState(() {
-            _flashOn = false;
+            if (isFlashErr) _flashOn = false;
             _cameraError = null;
           });
         }
@@ -326,6 +344,76 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
       try {
         await controller.setVideoStabilizationMode(VideoStabilizationMode.level1);
       } catch (_) {}
+    }
+  }
+
+  Future<void> _setZoom(double zoom) async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (_maxZoom <= _minZoom) return;
+    final clamped = zoom.clamp(_minZoom, _maxZoom);
+    if ((clamped - _currentZoom).abs() < 0.01) return;
+    _currentZoom = clamped;
+    _zoomBadgeTimer?.cancel();
+    if (mounted) {
+      setState(() => _showZoomBadge = true);
+    }
+    _zoomBadgeTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _showZoomBadge = false);
+    });
+    _pendingZoom = clamped;
+    if (_isSettingZoom) return;
+    _isSettingZoom = true;
+    try {
+      while (_pendingZoom != null) {
+        final target = _pendingZoom!;
+        _pendingZoom = null;
+        final active = _cameraController;
+        if (active == null || !active.value.isInitialized) break;
+        try {
+          await active.setZoomLevel(target);
+        } catch (e) {
+          debugPrint('[STUDIO_CAMERA][ZOOM_ERROR] $e');
+        }
+      }
+    } finally {
+      _isSettingZoom = false;
+    }
+  }
+
+  Future<void> _handleTapToFocus(
+    TapUpDetails details,
+    BoxConstraints constraints,
+  ) async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (constraints.maxWidth <= 0 || constraints.maxHeight <= 0) return;
+
+    final now = DateTime.now();
+    if (_lastFocusTapAt != null &&
+        now.difference(_lastFocusTapAt!) < const Duration(milliseconds: 350)) {
+      return;
+    }
+    _lastFocusTapAt = now;
+
+    final local = details.localPosition;
+    final normalized = Offset(
+      (local.dx / constraints.maxWidth).clamp(0.0, 1.0),
+      (local.dy / constraints.maxHeight).clamp(0.0, 1.0),
+    );
+
+    _focusIndicatorTimer?.cancel();
+    if (mounted) {
+      setState(() => _focusIndicatorOffset = local);
+    }
+    _focusIndicatorTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _focusIndicatorOffset = null);
+    });
+
+    try {
+      await controller.setFocusPoint(normalized);
+    } catch (e) {
+      debugPrint('[STUDIO_CAMERA][FOCUS_ERROR] $e');
     }
   }
 
@@ -402,11 +490,23 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
         }
         await _applyFlashForCamera(newController, description);
         await _applyCameraRecordingSettings(newController);
+        var minZoom = 1.0;
+        var maxZoom = 1.0;
+        try {
+          minZoom = await newController.getMinZoomLevel();
+          maxZoom = await newController.getMaxZoomLevel();
+        } catch (_) {}
         _livePreviewToken++;
         setState(() {
           _cameraController = newController;
           _isCameraInitializing = false;
           _cameraError = null;
+          _minZoom = minZoom;
+          _maxZoom = maxZoom;
+          _currentZoom = 1.0.clamp(minZoom, maxZoom);
+          _baseZoom = _currentZoom;
+          _focusIndicatorOffset = null;
+          _showZoomBadge = false;
         });
         _attachCameraListener(newController);
         debugPrint('Camera initialized with $preset preset');
@@ -504,10 +604,6 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
     _isStartingRecording = false;
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_seconds >= _maxSeconds) {
-        _stopRecording();
-        return;
-      }
       _seconds++;
       _secondsNotifier.value = _seconds;
     });
@@ -1331,9 +1427,12 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
 
   Widget _buildCameraViewfinder() {
     final controller = _cameraController;
+    final hasFatalError = controller != null &&
+        controller.value.hasError &&
+        !_isIgnorableCameraError(controller.value.errorDescription);
     final isLiveReady = controller != null &&
         controller.value.isInitialized &&
-        !controller.value.hasError &&
+        !hasFatalError &&
         !_isSwitchingCamera;
 
     return Stack(
@@ -1388,13 +1487,87 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
           ),
         ),
 
-        // Live camera texture when ready
+        // Live camera texture when ready (with pinch-to-zoom & tap-to-focus)
         if (isLiveReady)
           Positioned.fill(
-            child: _LiveCameraPreview(
-              key: ValueKey(_livePreviewToken),
-              controller: controller,
-              isActive: () => identical(_cameraController, controller),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onScaleStart: (_) => _baseZoom = _currentZoom,
+                  onScaleUpdate: (details) {
+                    if (details.scale != 1.0 && _maxZoom > _minZoom) {
+                      unawaited(_setZoom(_baseZoom * details.scale));
+                    }
+                  },
+                  onTapUp: (details) => _handleTapToFocus(details, constraints),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      IgnorePointer(
+                        child: _LiveCameraPreview(
+                          key: ValueKey(_livePreviewToken),
+                          controller: controller,
+                          isActive: () => identical(_cameraController, controller),
+                          isIgnorableError: _isIgnorableCameraError,
+                        ),
+                      ),
+                      if (_focusIndicatorOffset != null)
+                        Positioned(
+                          left: (_focusIndicatorOffset!.dx - 32).clamp(
+                            8.0,
+                            (constraints.maxWidth - 72).clamp(8.0, double.infinity),
+                          ),
+                          top: (_focusIndicatorOffset!.dy - 32).clamp(
+                            8.0,
+                            (constraints.maxHeight - 72).clamp(8.0, double.infinity),
+                          ),
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: const Color(0xFFFFD600),
+                                  width: 2,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_showZoomBadge && _maxZoom > _minZoom)
+                        Positioned(
+                          bottom: 155,
+                          left: 0,
+                          right: 0,
+                          child: IgnorePointer(
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Text(
+                                  '${_currentZoom.toStringAsFixed(1)}x',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
 
@@ -1593,22 +1766,24 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
             ),
 
           // Gradient overlay & recording border indicator
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x8C0A0519),
-                  Color(0x0D0A0519),
-                  Color(0x1A0A0519),
-                  Color(0xBF0A0519),
-                ],
-                stops: [0, 0.2, 0.6, 1],
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x8C0A0519),
+                    Color(0x0D0A0519),
+                    Color(0x1A0A0519),
+                    Color(0xBF0A0519),
+                  ],
+                  stops: [0, 0.2, 0.6, 1],
+                ),
+                border: _state == _CameraState.recording
+                    ? Border.all(color: const Color(0xD9FF3D77), width: 3.5)
+                    : null,
               ),
-              border: _state == _CameraState.recording
-                  ? Border.all(color: const Color(0xD9FF3D77), width: 3.5)
-                  : null,
             ),
           ),
 
@@ -1945,8 +2120,11 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
                                 ValueListenableBuilder<int>(
                                   valueListenable: _secondsNotifier,
                                   builder: (context, seconds, _) {
+                                    final cycleSeconds = seconds == 0
+                                        ? 0
+                                        : (seconds % 60 == 0 ? 60 : seconds % 60);
                                     final ringOffset =
-                                        _ringLength - (_ringLength * seconds / _maxSeconds);
+                                        _ringLength - (_ringLength * cycleSeconds / 60);
                                     return Transform.rotate(
                                       angle: -math.pi / 2,
                                       child: CustomPaint(
@@ -2027,14 +2205,6 @@ class _StudioCameraScreenState extends State<StudioCameraScreen>
                     ],
                   ),
                 ),
-                const Text(
-                  'Max 60 seconds',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xA6FFFFFF),
-                  ),
-                ),
                 const SizedBox(height: 10),
               ],
             ),
@@ -2050,20 +2220,26 @@ class _LiveCameraPreview extends StatelessWidget {
     super.key,
     required this.controller,
     required this.isActive,
+    required this.isIgnorableError,
   });
 
   final CameraController controller;
   final bool Function() isActive;
+  final bool Function(String?) isIgnorableError;
+
+  bool get _hasFatalError =>
+      controller.value.hasError &&
+      !isIgnorableError(controller.value.errorDescription);
 
   @override
   Widget build(BuildContext context) {
-    if (!isActive() || !controller.value.isInitialized || controller.value.hasError) {
+    if (!isActive() || !controller.value.isInitialized || _hasFatalError) {
       return const SizedBox.shrink();
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (!isActive() || !controller.value.isInitialized || controller.value.hasError) {
+        if (!isActive() || !controller.value.isInitialized || _hasFatalError) {
           return const SizedBox.shrink();
         }
 

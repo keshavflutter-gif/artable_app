@@ -240,6 +240,8 @@ class TrendingVideoItem {
     this.isTrending = false,
     this.isLiked = false,
     this.isSaved = false,
+    this.myRating,
+    this.isRated = false,
     this.hashtags = const [],
     this.mergedClipPaths,
     this.filterId,
@@ -301,6 +303,8 @@ class TrendingVideoItem {
   final bool isTrending;
   final bool isLiked;
   final bool isSaved;
+  final double? myRating;
+  final bool isRated;
   final List<String> hashtags;
   final String? filterId;
   final bool beautyOn;
@@ -753,7 +757,8 @@ class TrendingVideoItem {
       'username': user?.username ?? resolvedHandle.replaceAll('@', ''),
       'creator': resolvedCreator,
       'talentScore': talentScore ?? 0.0,
-      'userRating': talentScore ?? 0.0,
+      'userRating': myRating ?? 0.0,
+      'isRated': isRated,
       'score': talentScore != null ? talentScore!.toStringAsFixed(1) : displayRating,
       'rating': displayRating,
       'isBlueTick': isVerifiedUser,
@@ -1183,6 +1188,22 @@ class TrendingVideoItem {
       isTrending: json['isTrending'] == true,
       isLiked: _extractIsLiked(json),
       isSaved: parsedIsSaved,
+      myRating: _parseDouble(
+        json['userRating'] ??
+            json['user_rating'] ??
+            json['myRating'] ??
+            json['my_rating'],
+      ),
+      isRated: json['isRated'] == true ||
+          json['hasRated'] == true ||
+          ((_parseDouble(
+                    json['userRating'] ??
+                        json['user_rating'] ??
+                        json['myRating'] ??
+                        json['my_rating'],
+                  ) ??
+                  0.0) >
+              0),
       mergedClipPaths: effectiveMergedClips,
       filterId: filterMeta?.filterId,
       beautyOn: filterMeta?.beautyOn ?? false,

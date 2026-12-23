@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 
 import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/routes/app_routes.dart';
+import 'package:artable_app/core/utils/studio_permission_helper.dart';
 import 'package:artable_app/data/datasources/music_api_service.dart';
 import 'package:artable_app/core/utils/reel_helpers.dart';
 import 'package:artable_app/core/widgets/app_screen_header.dart';
@@ -28,6 +29,7 @@ class StudioStartScreen extends StatefulWidget {
 
 class _StudioStartScreenState extends State<StudioStartScreen> {
   bool _pickingGallery = false;
+  bool _checkingCameraPermission = false;
 
   String get _routeChallengeId => widget.challengeId?.trim() ?? '';
 
@@ -100,36 +102,18 @@ class _StudioStartScreenState extends State<StudioStartScreen> {
     return '$m:${s.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _pickFromGallery(
-    String challengeId, {
-    required int maxSeconds,
-  }) async {
+  Future<void> _pickFromGallery(String challengeId) async {
     if (_pickingGallery) return;
     setState(() => _pickingGallery = true);
     try {
       final file = await ImagePicker().pickVideo(
         source: ImageSource.gallery,
-        maxDuration: Duration(seconds: maxSeconds > 0 ? maxSeconds : 60),
       );
       if (file == null || !mounted) return;
 
       final persistedPath = await _persistGalleryVideo(file);
       final duration = await _probeVideoDuration(persistedPath);
       if (!mounted) return;
-
-      if (duration != null &&
-          maxSeconds > 0 &&
-          duration.inSeconds > maxSeconds + 1) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Video is too long. Max allowed is $maxSeconds sec.',
-            ),
-            backgroundColor: Colors.deepOrange,
-          ),
-        );
-        return;
-      }
 
       final cubit = context.read<StudioCubit>();
       cubit.prepareFreshRecording(clearChallenge: !_hasChallenge);
@@ -180,14 +164,6 @@ class _StudioStartScreenState extends State<StudioStartScreen> {
     final galleryAllowed = !_hasChallenge
         ? true
         : (policy?.galleryUploadAllowed == true);
-    final maxSeconds = (() {
-      final raw = challengeMap['maxVideoDuration'] ??
-          challengeMap['maxDuration'] ??
-          challengeMap['maxDurationSeconds'] ??
-          60;
-      final n = raw is num ? raw.toInt() : int.tryParse(raw.toString()) ?? 60;
-      return n > 0 ? n : 60;
-    })();
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -224,19 +200,28 @@ class _StudioStartScreenState extends State<StudioStartScreen> {
                       label: 'Start Recording',
                       icon: const Icon(Icons.videocam_outlined,
                           color: Colors.white, size: 18),
-                      onPressed: () {
-                        context.read<StudioCubit>().prepareFreshRecording(
-                              clearChallenge: !_hasChallenge,
-                            );
-                        if (_hasChallenge) {
-                          context
-                              .read<StudioCubit>()
-                              .fetchStudioSetup(_routeChallengeId);
-                        }
-                        context.push(
-                          _studioPath(AppRoutes.studioCamera, challengeId),
-                        );
-                      },
+                      onPressed: _checkingCameraPermission
+                          ? null
+                          : () async {
+                              setState(() => _checkingCameraPermission = true);
+                              final allowed = await StudioPermissionHelper
+                                  .ensureCameraAndMicPermission(context);
+                              if (!context.mounted) return;
+                              setState(() => _checkingCameraPermission = false);
+                              if (!allowed) return;
+
+                              context.read<StudioCubit>().prepareFreshRecording(
+                                    clearChallenge: !_hasChallenge,
+                                  );
+                              if (_hasChallenge) {
+                                context
+                                    .read<StudioCubit>()
+                                    .fetchStudioSetup(_routeChallengeId);
+                              }
+                              context.push(
+                                _studioPath(AppRoutes.studioCamera, challengeId),
+                              );
+                            },
                     ),
                     if (galleryAllowed) ...[
                       const SizedBox(height: 10),
@@ -247,10 +232,7 @@ class _StudioStartScreenState extends State<StudioStartScreen> {
                         icon: const Icon(Icons.video_library_outlined, size: 17),
                         onPressed: _pickingGallery
                             ? null
-                            : () => _pickFromGallery(
-                                  challengeId,
-                                  maxSeconds: maxSeconds,
-                                ),
+                            : () => _pickFromGallery(challengeId),
                       ),
                     ],
                     const SizedBox(height: 10),

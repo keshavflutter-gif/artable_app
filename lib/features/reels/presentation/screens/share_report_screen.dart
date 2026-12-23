@@ -177,37 +177,9 @@ class _ShareReportScreenState extends State<ShareReportScreen> {
                                   final reelsCubit = this.context.read<ReelsCubit>();
                                   setState(() => _sharedOptionId = id);
                                   try {
-                                    String? shareTitle = resolvedTitle;
-                                    String? shareCaption = resolvedCaption;
-                                    Map<String, dynamic>? shareApiData;
-
-                                    if (effectiveVideoId.isNotEmpty &&
-                                        !widget.shareAlreadyRecorded) {
-                                      try {
-                                        final shareRes = await reelsCubit.recordShare(effectiveVideoId);
-                                        if (shareRes['success'] == true && shareRes['data'] is Map<String, dynamic>) {
-                                          final data = shareRes['data'] as Map<String, dynamic>;
-                                          shareApiData = data;
-                                          // Prefer API watch/share link — never treat CDN mp4 as share target.
-                                          final rTitle = data['title']?.toString().trim();
-                                          if (rTitle != null && rTitle.isNotEmpty) {
-                                            shareTitle = rTitle;
-                                          }
-                                          final rDesc = data['description']?.toString().trim();
-                                          if (rDesc != null && rDesc.isNotEmpty) {
-                                            shareCaption = rDesc;
-                                          }
-                                        }
-                                      } catch (e) {
-                                        debugPrint('Error recording share: $e');
-                                      }
-                                    }
-
-                                    if (!mounted) return;
                                     final shareLink = VideoShareHelper.resolveShareLink(
                                       videoId: effectiveVideoId,
                                       videoUrl: effectiveUrl,
-                                      apiData: shareApiData,
                                     );
                                     final bool success =
                                         await VideoShareHelper.shareVideo(
@@ -215,14 +187,24 @@ class _ShareReportScreenState extends State<ShareReportScreen> {
                                       optionId: id,
                                       videoUrl: effectiveUrl,
                                       videoId: effectiveVideoId,
-                                      title: shareTitle,
+                                      title: resolvedTitle,
                                       caption: ReelHelpers.cleanDescription(
-                                        shareCaption,
+                                        resolvedCaption,
                                       ),
                                       isApiAlreadyRecorded: true,
                                       shareUrl: shareLink,
-                                      shareApiData: shareApiData,
                                     );
+                                    if (success &&
+                                        effectiveVideoId.isNotEmpty &&
+                                        !widget.shareAlreadyRecorded) {
+                                      try {
+                                        await reelsCubit.recordShare(
+                                          effectiveVideoId,
+                                        );
+                                      } catch (e) {
+                                        debugPrint('Error recording share: $e');
+                                      }
+                                    }
                                     if (success && (id == 'whatsapp' || id == 'social') && mounted) {
                                       navigator.pop();
                                     }

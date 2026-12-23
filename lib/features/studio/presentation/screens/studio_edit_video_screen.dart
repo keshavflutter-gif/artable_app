@@ -98,6 +98,9 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
   /// Guard and loader state while importing and mounting merged clips
   bool _isImportingClip = false;
 
+  /// Guard and loader state while preparing and opening the music picker
+  bool _openingMusic = false;
+
   /// Bumps on each full clip reload so stale async inits are discarded.
   int _initGeneration = 0;
 
@@ -394,9 +397,13 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
       final rawPath = finalPaths[i];
       final resolved = MediaUrlUtils.resolve(rawPath).trim();
       final path = resolved.isNotEmpty ? resolved : rawPath;
+      final fallbackSec = studio.state.videoTrimEndSeconds ??
+          (studio.effectiveVideoDuration > 0
+              ? studio.effectiveVideoDuration
+              : 15.0);
       final hintDur = (i < _mergedClipDurations.length && _mergedClipDurations[i] > 0)
           ? Duration(milliseconds: (_mergedClipDurations[i] * 1000).round())
-          : const Duration(seconds: 15);
+          : Duration(milliseconds: (fallbackSec * 1000).round());
       final draftThumb = i < _mergedClipThumbnails.length ? _mergedClipThumbnails[i] : null;
       final trimStartSec = i < _mergedClipTrimStarts.length
           ? _mergedClipTrimStarts[i]
@@ -444,9 +451,12 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
       // Prefer clip trim (from draft mergedClipTrim*) when cubit trim was
       // wiped (e.g. old Continue path). Avoid overwriting a real draft trim.
+      final hasExplicitClipTrim =
+          _mergedClipTrimEnds.isNotEmpty || _mergedClipTrimStarts.isNotEmpty;
       final clipStartMs = firstClip.trimStart.inMilliseconds;
       final clipEndMs = firstClip.trimEnd.inMilliseconds;
-      final clipHasCustomTrim = clipEndMs > clipStartMs + 400 &&
+      final clipHasCustomTrim = hasExplicitClipTrim &&
+          clipEndMs > clipStartMs + 400 &&
           (clipStartMs > 0 || clipEndMs < durMs - 250);
 
       final cubitStartMs = (studio.state.videoTrimStartSeconds * 1000).round();
@@ -702,17 +712,24 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
     }
 
     final hintMs = hintDuration.inMilliseconds;
-    final startMs = ((trimStartSeconds ?? 0) * 1000).round().clamp(0, hintMs > 0 ? hintMs : 0);
-    var endMs = trimEndSeconds != null
+    final rawEndMs = trimEndSeconds != null
         ? (trimEndSeconds * 1000).round()
         : hintMs;
-    if (endMs <= startMs + 200) endMs = hintMs;
-    endMs = endMs.clamp(startMs + 200, hintMs > 0 ? hintMs : startMs + 200);
+    final effectiveHintMs = rawEndMs > hintMs ? rawEndMs : hintMs;
+    final startMs = ((trimStartSeconds ?? 0) * 1000)
+        .round()
+        .clamp(0, effectiveHintMs > 0 ? effectiveHintMs : 0);
+    var endMs = rawEndMs;
+    if (endMs <= startMs + 200) endMs = effectiveHintMs;
+    endMs = endMs.clamp(
+      startMs + 200,
+      effectiveHintMs > 0 ? effectiveHintMs : startMs + 200,
+    );
 
     return EditorClip(
       id: '${path.hashCode}_${DateTime.now().microsecondsSinceEpoch}',
       filePath: path,
-      originalDuration: hintDuration,
+      originalDuration: Duration(milliseconds: effectiveHintMs),
       trimStart: Duration(milliseconds: startMs),
       trimEnd: Duration(milliseconds: endMs),
       thumbnailPath: thumbPath,
@@ -1766,6 +1783,12 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
   // Toolbar Actions
   // ─────────────────────────────────────────────────────────────────────────
   Future<void> _onToolbarAction(String id) async {
+    if (id == 'music') {
+      if (_openingMusic) return;
+      setState(() => _openingMusic = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     await _pauseAllPlayback();
     if (!mounted) return;
 
@@ -1864,30 +1887,36 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
         break;
 
       case 'music':
-        // Synchronize all editor clips & trim ranges before opening music picker
-        _syncClipsToStudioCubit();
-        // Stop editor BGM so music-screen preview / trimmer owns audio cleanly.
-        await _pauseAllPlayback();
-        await StudioMusicPlaybackService.stop();
-
-        final cid = widget.challengeId ?? 'c1';
-        final dp = widget.draftId != null ? '&draft=${widget.draftId}' : '';
-        if (!mounted) return;
-        await context.push('${AppRoutes.studioMusic}?id=$cid$dp');
-        if (!mounted) return;
-        final studio = context.read<StudioCubit>();
-        // Commit music for this editor session so dispose/back won't revert it.
-        _initialSelectedTrack = studio.selectedTrack;
-        _initialSelectedMusic = studio.selectedMusic;
-        _initialMusicStartSeconds = studio.musicStartSeconds;
-        _initialMusicCropDuration = studio.musicCropDuration;
-        studio.syncActiveDraftMusic();
-        if (studio.selectedMusic != null || studio.selectedTrack != null) {
-          await _prepareAfterMusicSelection();
-        } else {
+        try {
+          // Synchronize all editor clips & trim ranges before opening music picker
+          _syncClipsToStudioCubit();
+          // Stop editor BGM so music-screen preview / trimmer owns audio cleanly.
+          await _pauseAllPlayback();
           await StudioMusicPlaybackService.stop();
-          await _applyAudioVolumes();
-          if (mounted) setState(() => _playing = false);
+
+          final cid = widget.challengeId ?? 'c1';
+          final dp = widget.draftId != null ? '&draft=${widget.draftId}' : '';
+          if (!mounted) return;
+          await context.push('${AppRoutes.studioMusic}?id=$cid$dp');
+          if (!mounted) return;
+          final studio = context.read<StudioCubit>();
+          // Commit music for this editor session so dispose/back won't revert it.
+          _initialSelectedTrack = studio.selectedTrack;
+          _initialSelectedMusic = studio.selectedMusic;
+          _initialMusicStartSeconds = studio.musicStartSeconds;
+          _initialMusicCropDuration = studio.musicCropDuration;
+          studio.syncActiveDraftMusic();
+          if (studio.selectedMusic != null || studio.selectedTrack != null) {
+            await _prepareAfterMusicSelection();
+          } else {
+            await StudioMusicPlaybackService.stop();
+            await _applyAudioVolumes();
+            if (mounted) setState(() => _playing = false);
+          }
+        } finally {
+          if (mounted && _openingMusic) {
+            setState(() => _openingMusic = false);
+          }
         }
         break;
 
@@ -2172,6 +2201,16 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
             _buildBottomBar(),
           ],
               ),
+              if (_openingMusic)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.black54,
+                    alignment: Alignment.center,
+                    child: const CircularProgressIndicator(
+                      color: AppColors.purple,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

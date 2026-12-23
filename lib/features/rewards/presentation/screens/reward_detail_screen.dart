@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/app/theme/app_gradients.dart';
 import 'package:artable_app/core/utils/format_utils.dart';
-import 'package:artable_app/core/utils/mock_helpers.dart';
 import 'package:artable_app/core/widgets/app_image.dart';
 import 'package:artable_app/core/widgets/app_scaffold.dart';
 import 'package:artable_app/features/rewards/presentation/bloc/rewards_cubit.dart';
@@ -54,18 +53,17 @@ class _RewardDetailScreenState extends State<RewardDetailScreen> {
         };
       }
     }
-    return MockHelpers.rewardById(widget.rewardId) ??
-        {
-          'id': id,
-          'title': 'Reward',
-          'subtitle': '',
-          'description': '',
-          'type': 'product',
-          'value': '',
-          'imageUrl': '',
-          'status': 'available',
-          'eligibility': const <String>[],
-        };
+    return {
+      'id': id,
+      'title': 'Reward',
+      'subtitle': '',
+      'description': '',
+      'type': 'product',
+      'value': '',
+      'imageUrl': '',
+      'status': 'available',
+      'eligibility': const <String>[],
+    };
   }
 
   Future<void> _claimReward(String rewardId) async {

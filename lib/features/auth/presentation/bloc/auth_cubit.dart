@@ -93,6 +93,15 @@ class AuthCubit extends Cubit<AuthState> {
   String? get activeResetToken => state.activeResetToken;
   bool get isUpdatingProfile => state.isUpdatingProfile;
   bool get isChangingPassword => state.isChangingPassword;
+  bool get isSocialLogin {
+    final provider = (state.currentUser['authProvider'] ?? '')
+        .toString()
+        .trim()
+        .toUpperCase();
+    if (provider == 'GOOGLE' || provider == 'APPLE') return true;
+    if (state.currentUser['hasPassword'] == false) return true;
+    return false;
+  }
   String? get errorMessage => state.errorMessage;
   Map<String, String> get fieldErrors => state.fieldErrors;
 
@@ -269,6 +278,10 @@ class AuthCubit extends Cubit<AuthState> {
         updatedUser['initials'] = _initialsFromName(storedSession.displayName!);
       }
       _applyStoredProfileDetailsToMap(updatedUser, storedSession.profileDetails);
+      if (storedSession.authProvider != null &&
+          storedSession.authProvider!.isNotEmpty) {
+        updatedUser['authProvider'] = storedSession.authProvider;
+      }
       updatedUser['isLoggedIn'] = true;
 
       final storedRefresh = storedSession.refreshToken;
@@ -363,6 +376,7 @@ class AuthCubit extends Cubit<AuthState> {
         newUserId,
       );
 
+      userMap['authProvider'] = 'EMAIL';
       userMap['isLoggedIn'] = true;
 
       emit(state.copyWith(
@@ -574,6 +588,7 @@ class AuthCubit extends Cubit<AuthState> {
           userMap['avatarUrl'] = photoUrl;
         }
       }
+      userMap['authProvider'] = 'GOOGLE';
       userMap['isLoggedIn'] = true;
 
       emit(state.copyWith(
@@ -752,6 +767,7 @@ class AuthCubit extends Cubit<AuthState> {
           userMap['avatarUrl'] = photoUrl;
         }
       }
+      userMap['authProvider'] = 'APPLE';
       userMap['isLoggedIn'] = true;
 
       emit(state.copyWith(
@@ -930,6 +946,7 @@ class AuthCubit extends Cubit<AuthState> {
             updatedUser['name'] = registeredName;
             updatedUser['initials'] = _initialsFromName(registeredName);
           }
+          updatedUser['authProvider'] = 'EMAIL';
           updatedUser['isLoggedIn'] = true;
 
           emit(state.copyWith(

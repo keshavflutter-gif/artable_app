@@ -81,29 +81,10 @@ class ReelsState {
     for (final v in videos) {
       final vId = v['id']?.toString() ?? v['_id']?.toString() ?? '';
       if (vId == cleanId) {
-        if (v['userRating'] != null) {
-          final parsed = double.tryParse(v['userRating'].toString());
+        final raw = v['userRating'] ?? v['myRating'];
+        if (raw != null) {
+          final parsed = double.tryParse(raw.toString());
           if (parsed != null && parsed > 0) return parsed;
-        }
-        if (v['score'] != null) {
-          final parsed = double.tryParse(v['score'].toString());
-          if (parsed != null && parsed > 0) return parsed;
-        }
-        if (v['rating'] != null) {
-          final parsed = double.tryParse(v['rating'].toString());
-          if (parsed != null && parsed > 0) return parsed;
-        }
-        if (v['ratings'] is List && (v['ratings'] as List).isNotEmpty) {
-          final list = v['ratings'] as List;
-          for (final item in list) {
-            if (item is Map) {
-              final score = item['score'] ?? item['rating'];
-              if (score != null) {
-                final parsed = double.tryParse(score.toString());
-                if (parsed != null && parsed > 0) return parsed;
-              }
-            }
-          }
         }
       }
     }

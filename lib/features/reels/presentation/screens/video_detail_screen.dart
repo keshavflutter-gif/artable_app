@@ -1354,10 +1354,16 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
       }
     }
 
+    final reelId =
+        reel['id']?.toString() ?? reel['_id']?.toString() ?? widget.reelId ?? '';
+    final currentVideo =
+        context.watch<ReelsCubit>().getVideo(reelId) ?? reel;
     final handle = rawUsername.isNotEmpty ? '@$rawUsername' : '@user';
     final views = _getFormattedCount(
-      reel['viewsCount'] ?? reel['viewCount'] ?? reel['views'],
-      reel['viewsLabel'],
+      currentVideo['viewsCount'] ??
+          currentVideo['viewCount'] ??
+          currentVideo['views'],
+      currentVideo['viewsLabel'],
     );
     final isVerified = reel['verified'] == true || reel['isBlueTick'] == true;
 
@@ -1540,12 +1546,6 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
           value: shares,
           label: 'Shares',
           onTap: () {
-            unawaited(
-              context.read<ReelsCubit>().recordShare(
-                    reelId,
-                    fallbackVideo: currentVideo,
-                  ),
-            );
             final vUrl = _reel['videoUrl']?.toString() ?? _reel['video_url']?.toString() ?? '';
             unawaited(VideoShareHelper.precacheVideo(vUrl, videoId: reelId));
             final shareMusic = _resolveReelMusic(_reel);
@@ -1564,7 +1564,6 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                 'musicName': shareMusic?.name,
                 'musicStartSeconds': shareMusic?.startSeconds,
                 'musicCropDuration': shareMusic?.durationSeconds,
-                'shareAlreadyRecorded': true,
               },
             ));
           },
@@ -1730,48 +1729,66 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
   // --- Rate This Talent Action Button ---
   Widget _buildRateButton(Map<String, dynamic> reel) {
     final reelId = reel['id']?.toString() ?? reel['_id']?.toString() ?? '';
+    final reelsCubit = context.watch<ReelsCubit>();
+    final latest = reelsCubit.getVideo(reelId) ?? reel;
+    final myRating = reelsCubit.getUserRating(reelId) ??
+        double.tryParse(
+          (latest['userRating'] ?? latest['myRating'])?.toString() ?? '',
+        );
+    final isRated =
+        (myRating != null && myRating > 0) || latest['isRated'] == true;
+    final ratedLabel = (myRating != null && myRating > 0)
+        ? 'Already Rated (${myRating.toStringAsFixed(1)}/10)'
+        : 'Already Rated';
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          final latest = context.read<ReelsCubit>().getVideo(reelId) ?? reel;
-          unawaited(
-            TalentRatingScreen.showBottomSheet(
-              context,
-              reel: latest,
-            ),
-          );
-        },
+        onTap: isRated
+            ? null
+            : () {
+                unawaited(
+                  TalentRatingScreen.showBottomSheet(
+                    context,
+                    reel: latest,
+                  ),
+                );
+              },
         borderRadius: BorderRadius.circular(22),
         child: Container(
           height: 52,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            gradient: const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                Color(0xFFFF7A45),
-                Color(0xFFFF3D77),
-                Color(0xFF8B3DFF),
-              ],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFF3D77).withValues(alpha: 0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            color: isRated ? const Color(0xFFE6E3EE) : null,
+            gradient: isRated
+                ? null
+                : const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xFFFF7A45),
+                      Color(0xFFFF3D77),
+                      Color(0xFF8B3DFF),
+                    ],
+                  ),
+            boxShadow: isRated
+                ? null
+                : [
+                    BoxShadow(
+                      color: const Color(0xFFFF3D77).withValues(alpha: 0.3),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
           ),
           alignment: Alignment.center,
-          child: const Text(
-            'Rate This Talent',
+          child: Text(
+            isRated ? ratedLabel : 'Rate This Talent',
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: isRated ? const Color(0xFF7D7493) : Colors.white,
             ),
           ),
         ),

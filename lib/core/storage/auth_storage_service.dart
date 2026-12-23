@@ -17,12 +17,14 @@ class AuthStorageService {
   static const _usernameKey = 'username';
   static const _categoryKey = 'category';
   static const _socialLinksKey = 'social_links_json';
+  static const _authProviderKey = 'auth_provider';
 
   Future<void> saveSession({
     required String sessionToken,
     required String refreshToken,
     String? userId,
     String? displayName,
+    String? authProvider,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_sessionTokenKey, sessionToken);
@@ -36,6 +38,9 @@ class AuthStorageService {
       await prefs.setString(_userDisplayNameKey, displayName.trim());
     } else {
       await prefs.remove(_userDisplayNameKey);
+    }
+    if (authProvider != null && authProvider.trim().isNotEmpty) {
+      await prefs.setString(_authProviderKey, authProvider.trim().toUpperCase());
     }
   }
 
@@ -71,6 +76,11 @@ class AuthStorageService {
   Future<String?> getUserDisplayName() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_userDisplayNameKey);
+  }
+
+  Future<String?> getAuthProvider() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_authProviderKey);
   }
 
   Future<void> saveProfileDetails({
@@ -188,6 +198,7 @@ class AuthStorageService {
     await prefs.remove(_usernameKey);
     await prefs.remove(_categoryKey);
     await prefs.remove(_socialLinksKey);
+    await prefs.remove(_authProviderKey);
   }
 }
 

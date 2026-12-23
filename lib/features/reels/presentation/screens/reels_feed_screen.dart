@@ -611,6 +611,19 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
     // Resume path: child didUpdateWidget (forcePaused false) re-syncs this reel's BGM.
   }
 
+  bool _isReelRated(String reelId, [Map<String, dynamic>? reelMap]) {
+    final reelsCubit = context.read<ReelsCubit>();
+    final userRating = reelsCubit.getUserRating(reelId);
+    if (userRating != null && userRating > 0) return true;
+    final video = reelsCubit.getVideo(reelId) ?? reelMap;
+    if (video == null) return false;
+    if (video['isRated'] == true) return true;
+    final raw = video['userRating'];
+    final parsed =
+        raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+    return parsed != null && parsed > 0;
+  }
+
   void _openRating(String reelId, [Map<String, dynamic>? reelMap]) {
     final reelsCubit = context.read<ReelsCubit>();
     final userRating = reelsCubit.getUserRating(reelId);
@@ -1286,11 +1299,22 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
                               ),
                         ),
                         const SizedBox(height: 14),
-                        _ActionBtn(
-                          icon: Icons.star,
-                          count: 'Rate',
-                          rateStyle: true,
-                          onTap: () => _openRating(reelId, reel),
+                        Builder(
+                          builder: (context) {
+                            final myRating = reelsProvider.getUserRating(reelId) ??
+                                double.tryParse(
+                                  reel['userRating']?.toString() ?? '',
+                                );
+                            final isRated = (myRating != null && myRating > 0) ||
+                                reel['isRated'] == true;
+                            return _ActionBtn(
+                              icon: Icons.star,
+                              count: isRated ? 'Rated' : 'Rate',
+                              rateStyle: !isRated,
+                              muted: isRated,
+                              onTap: () => _openRating(reelId, reel),
+                            );
+                          },
                         ),
                         const SizedBox(height: 14),
                         _ActionBtn(
@@ -1521,9 +1545,12 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
                         ],
                       ),
                       const SizedBox(height: 12),
-                      TalentRatingSlider(
-                        initialValue: _ratingValue,
-                        onChanged: (val) => setState(() => _ratingValue = val),
+                      IgnorePointer(
+                        ignoring: _isReelRated(_ratingReelId!),
+                        child: TalentRatingSlider(
+                          initialValue: _ratingValue,
+                          onChanged: (val) => setState(() => _ratingValue = val),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       if (_ratingSuccess)
@@ -1547,6 +1574,24 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
                                 ),
                               ),
                             ],
+                          ),
+                        )
+                      else if (_isReelRated(_ratingReelId!))
+                        Container(
+                          width: double.infinity,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: const Text(
+                            'Already Rated',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white54,
+                            ),
                           ),
                         )
                       else
@@ -3360,6 +3405,7 @@ class _ActionBtn extends StatelessWidget {
     required this.count,
     this.active = false,
     this.rateStyle = false,
+    this.muted = false,
     required this.onTap,
   });
 
@@ -3367,6 +3413,7 @@ class _ActionBtn extends StatelessWidget {
   final String count;
   final bool active;
   final bool rateStyle;
+  final bool muted;
   final VoidCallback onTap;
 
   @override
@@ -3381,19 +3428,27 @@ class _ActionBtn extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: rateStyle ? AppGradients.button : null,
-              color: rateStyle ? null : Colors.black.withValues(alpha: 0.4),
+              color: rateStyle
+                  ? null
+                  : (muted
+                      ? Colors.grey.withValues(alpha: 0.35)
+                      : Colors.black.withValues(alpha: 0.4)),
               border: Border.all(
                 color: rateStyle
                     ? const Color(0xFFFF5487)
-                    : Colors.white.withValues(alpha: 0.25),
+                    : (muted
+                        ? Colors.white.withValues(alpha: 0.2)
+                        : Colors.white.withValues(alpha: 0.25)),
               ),
             ),
             child: Icon(
               icon,
               size: 22,
-              color: active
-                  ? (icon == Icons.favorite ? const Color(0xFFFF3D77) : Colors.white)
-                  : Colors.white,
+              color: muted
+                  ? Colors.white54
+                  : (active
+                      ? (icon == Icons.favorite ? const Color(0xFFFF3D77) : Colors.white)
+                      : Colors.white),
             ),
           ),
           const SizedBox(height: 4),
@@ -3402,7 +3457,9 @@ class _ActionBtn extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color: active ? const Color(0xFFFF5487) : Colors.white,
+              color: muted
+                  ? Colors.white54
+                  : (active ? const Color(0xFFFF5487) : Colors.white),
             ),
           ),
         ],

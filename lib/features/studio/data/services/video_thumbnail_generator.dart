@@ -242,11 +242,11 @@ class VideoThumbnailGenerator {
       final data = await VideoThumbnail.thumbnailData(
         video: videoPath,
         imageFormat: ImageFormat.JPEG,
-        maxWidth: 320,
-        maxHeight: 320,
-        quality: 88,
+        maxWidth: 540,
+        maxHeight: 960,
+        quality: 92,
         timeMs: timeMs.clamp(0, 3600000),
-      ).timeout(const Duration(milliseconds: 1200), onTimeout: () => null);
+      ).timeout(const Duration(milliseconds: 2000), onTimeout: () => null);
       if (data != null && data.isNotEmpty && data.length > 200) return data;
     } catch (_) {}
     return null;

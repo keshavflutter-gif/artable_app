@@ -1,5 +1,3 @@
-import 'package:artable_app/core/utils/mock_helpers.dart';
-
 class WinnerChallenge {
   const WinnerChallenge({
     this.id,
@@ -162,10 +160,6 @@ class WinnerItem {
     if (winner?.name != null && winner!.name!.trim().isNotEmpty) return winner!.name!.trim();
     if (winner?.username != null && winner!.username!.trim().isNotEmpty) return winner!.username!.trim();
     if (userName != null && userName!.trim().isNotEmpty) return userName!.trim();
-    if (userId != null) {
-      final userMap = MockHelpers.creatorById(userId);
-      if (userMap != null && userMap['name'] != null) return userMap['name'].toString();
-    }
     return 'Winner';
   }
 
@@ -175,10 +169,6 @@ class WinnerItem {
       return handle.startsWith('@') ? handle : '@$handle';
     }
     if (userHandle != null && userHandle!.trim().isNotEmpty) return userHandle!.trim();
-    if (userId != null) {
-      final userMap = MockHelpers.creatorById(userId);
-      if (userMap != null && userMap['handle'] != null) return userMap['handle'].toString();
-    }
     return '';
   }
 

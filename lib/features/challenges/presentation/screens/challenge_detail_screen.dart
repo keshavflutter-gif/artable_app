@@ -79,17 +79,31 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     String countdownMain = 'Active';
     String countdownSub = 'Active';
     if (liveDetail != null) {
-      if (liveDetail.daysLeftLabel.isNotEmpty) {
-        countdownMain = liveDetail.daysLeftLabel;
-      } else if (liveDetail.endDate.isNotEmpty) {
-        final remaining = daysRemaining(liveDetail.endDate);
-        countdownMain = remaining > 0 ? '$remaining days left' : 'Ending today';
-      }
+      final isEnded = statusKey == 'completed' ||
+          statusKey == 'ended' ||
+          statusKey == 'closed';
+      if (isEnded) {
+        countdownMain = 'Ended';
+        if (liveDetail.endDateLabel.isNotEmpty) {
+          countdownSub = 'Ended ${liveDetail.endDateLabel}';
+        } else if (liveDetail.endDate.isNotEmpty) {
+          countdownSub = 'Ended ${formatDate(liveDetail.endDate)}';
+        } else {
+          countdownSub = 'Ended';
+        }
+      } else {
+        if (liveDetail.daysLeftLabel.isNotEmpty) {
+          countdownMain = liveDetail.daysLeftLabel;
+        } else if (liveDetail.endDate.isNotEmpty) {
+          final remaining = daysRemaining(liveDetail.endDate);
+          countdownMain = remaining > 0 ? '$remaining days left' : 'Ending today';
+        }
 
-      if (liveDetail.endDateLabel.isNotEmpty) {
-        countdownSub = 'Ends ${liveDetail.endDateLabel}';
-      } else if (liveDetail.endDate.isNotEmpty) {
-        countdownSub = 'Ends ${formatDate(liveDetail.endDate)}';
+        if (liveDetail.endDateLabel.isNotEmpty) {
+          countdownSub = 'Ends ${liveDetail.endDateLabel}';
+        } else if (liveDetail.endDate.isNotEmpty) {
+          countdownSub = 'Ends ${formatDate(liveDetail.endDate)}';
+        }
       }
     }
 

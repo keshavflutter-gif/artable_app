@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:artable_app/app/theme/app_gradients.dart';
 import 'package:artable_app/core/widgets/app_back_header.dart';
@@ -18,16 +20,31 @@ class PrivacySettingsScreen extends StatefulWidget {
 }
 
 class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
+  static const _publicPrefsKey = 'privacy_public_controls';
+  static const _controlKeys = <String>[
+    'showTalentScore',
+    'showRewardEarnings',
+    'allowComments',
+    'allowShares',
+    'allowProfileSearch',
+  ];
   static const _defaultPrivacy = <String, dynamic>{
     'profileVisibility': 'public',
     'showTalentScore': true,
-    'showRewardEarnings': false,
+    'showRewardEarnings': true,
     'allowComments': true,
     'allowShares': true,
     'allowProfileSearch': true,
     'blockedUsersCount': 0,
   };
   var _privacy = Map<String, dynamic>.from(_defaultPrivacy);
+  final _publicControls = <String, bool>{
+    'showTalentScore': true,
+    'showRewardEarnings': true,
+    'allowComments': true,
+    'allowShares': true,
+    'allowProfileSearch': true,
+  };
   var _loading = true;
   var _saving = false;
   /// Last values confirmed by the server. Used to revert the UI when a save fails.
@@ -50,8 +67,32 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     });
   }
 
+  Future<void> _loadSavedPublicControls() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_publicPrefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      for (final k in _controlKeys) {
+        if (decoded.containsKey(k)) {
+          _publicControls[k] = decoded[k] == true;
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _savePublicControls() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_publicPrefsKey, jsonEncode(_publicControls));
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
+    await _loadSavedPublicControls();
+    if (!mounted) return;
     try {
       final auth = context.read<AuthCubit>();
       final data = await _repository().getPrivacySettings(
@@ -59,8 +100,15 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
         refreshToken: auth.refreshToken,
       );
       if (!mounted) return;
+      final normalized = _normalizePrivacy({..._privacy, ...data});
+      if (normalized['profileVisibility'] == 'public') {
+        for (final k in _controlKeys) {
+          _publicControls[k] = normalized[k] == true;
+        }
+        unawaited(_savePublicControls());
+      }
       setState(() {
-        _privacy = _normalizePrivacy({..._privacy, ...data});
+        _privacy = normalized;
         _lastSaved = Map<String, dynamic>.from(_privacy);
         _loading = false;
       });
@@ -112,6 +160,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       if (vis == 'public' || vis == 'private') {
         // Backend stores uppercase enum.
         body['profileVisibility'] = vis!.toUpperCase();
+        body['privateAccount'] = vis == 'private';
+      }
+      if (body.containsKey('allowProfileSearch')) {
+        body['showInSearch'] = body['allowProfileSearch'] == true;
       }
       await _repository().updatePrivacySettings(
         body: body,
@@ -234,8 +286,31 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
                         return Expanded(
                           child: GestureDetector(
-                            onTap: () =>
-                                _updatePrivacy(() => _privacy['profileVisibility'] = v),
+                            onTap: () {
+                              if (_privacy['profileVisibility'] == v) return;
+                              _updatePrivacy(() {
+                                if (_privacy['profileVisibility'] == 'public') {
+                                  for (final k in _controlKeys) {
+                                    _publicControls[k] = _privacy[k] == true;
+                                  }
+                                  unawaited(_savePublicControls());
+                                }
+                                _privacy['profileVisibility'] = v;
+                                _privacy['privateAccount'] = v == 'private';
+                                if (v == 'private') {
+                                  for (final k in _controlKeys) {
+                                    _privacy[k] = false;
+                                  }
+                                  _privacy['showInSearch'] = false;
+                                } else {
+                                  for (final k in _controlKeys) {
+                                    _privacy[k] = _publicControls[k] ?? true;
+                                  }
+                                  _privacy['showInSearch'] =
+                                      _privacy['allowProfileSearch'] == true;
+                                }
+                              });
+                            },
                             child: Container(
                               margin: EdgeInsets.only(
                                 left: v == 'public' ? 0 : 6,
@@ -388,7 +463,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     required String desc,
     required String keyName,
   }) {
-    final value = _privacy[keyName] == true;
+    final isPrivate = _privacy['profileVisibility'] == 'private';
+    final value = isPrivate ? false : (_privacy[keyName] == true);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -437,9 +513,19 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
           ),
           GradientSwitch(
             value: value,
-            onChanged: (val) {
-              _updatePrivacy(() => _privacy[keyName] = val);
-            },
+            enabled: !isPrivate,
+            onChanged: isPrivate
+                ? null
+                : (val) {
+                    _updatePrivacy(() {
+                      _privacy[keyName] = val;
+                      _publicControls[keyName] = val;
+                      if (keyName == 'allowProfileSearch') {
+                        _privacy['showInSearch'] = val;
+                      }
+                      unawaited(_savePublicControls());
+                    });
+                  },
           ),
         ],
       ),
