@@ -35,6 +35,25 @@ class ReelMusicMeta {
 }
 
 abstract final class ReelHelpers {
+  /// Returns `true` when a video is still pending moderation / under review.
+  static bool isUnderReview(Map<String, dynamic> reel) {
+    final s = reel['status']?.toString().trim().toLowerCase() ?? '';
+    final sl = reel['statusLabel']?.toString().trim().toLowerCase() ?? '';
+    final sb = (reel['statusBadge'] is Map
+            ? reel['statusBadge']['label']?.toString()
+            : null)
+        ?.trim()
+        .toLowerCase() ??
+        '';
+    bool matches(String v) =>
+        v == 'under_review' ||
+        v == 'pending_review' ||
+        v == 'pending' ||
+        v.contains('under review') ||
+        v.contains('pending review');
+    return matches(s) || matches(sl) || matches(sb);
+  }
+
   static final RegExp _clipsRegex = RegExp(r'<!--artable_clips:(.*?)-->', dotAll: true);
   static final RegExp _legacyClipsRegex = RegExp(r'\[CLIPS:(.*?)\]');
   static final RegExp _musicRegex = RegExp(r'<!--artable_music:(.*?)-->', dotAll: true);

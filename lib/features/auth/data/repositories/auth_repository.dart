@@ -405,7 +405,7 @@ class AuthRepository {
   }
 
   Future<Map<String, dynamic>> deleteAccount({
-    required String password,
+    String? password,
     String? reason,
     required String sessionToken,
     required String refreshToken,
@@ -416,7 +416,7 @@ class AuthRepository {
     );
 
     final body = <String, dynamic>{
-      'password': password,
+      if (password != null && password.isNotEmpty) 'password': password,
       if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
     };
 

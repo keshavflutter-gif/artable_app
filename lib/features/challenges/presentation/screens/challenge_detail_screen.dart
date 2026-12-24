@@ -124,11 +124,14 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
       },
       child: Scaffold(
       backgroundColor: Colors.white,
-      body: RefreshIndicator(
-        onRefresh: () => context
-            .read<ChallengesCubit>()
-            .loadChallengeDetail(widget.challengeId, forceRefresh: true),
-        child: SingleChildScrollView(
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: RefreshIndicator(
+          onRefresh: () => context
+              .read<ChallengesCubit>()
+              .loadChallengeDetail(widget.challengeId, forceRefresh: true),
+          child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -704,6 +707,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
             ],
           ),
         ),
+      ),
       ),
     ),
     );

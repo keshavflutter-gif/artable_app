@@ -57,33 +57,14 @@ class AppNetworkImage extends StatelessWidget {
     );
   }
 
-  Widget _buildLoadingPlaceholder() {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3EBFF),
-        borderRadius: borderRadius,
-      ),
-      child: Center(
-        child: SizedBox(
-          width: (width != null && width! < 50) ? 14 : 20,
-          height: (width != null && width! < 50) ? 14 : 20,
-          child: const CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8B3DFF)),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     Widget img;
     final cleanUrl = MediaUrlUtils.resolve(url);
 
-    if (cleanUrl.isEmpty || cleanUrl.contains('storage.example')) {
+    if (cleanUrl.isEmpty ||
+        cleanUrl.toLowerCase() == 'null' ||
+        cleanUrl.contains('storage.example')) {
       img = _buildFallbackContainer();
     } else if (cleanUrl.startsWith('/') ||
         cleanUrl.startsWith('file://') ||
@@ -105,7 +86,7 @@ class AppNetworkImage extends StatelessWidget {
             if (wasSynchronouslyLoaded || frame != null) {
               return child;
             }
-            return _buildLoadingPlaceholder();
+            return _buildFallbackContainer();
           },
           errorBuilder: (context, error, stackTrace) => _buildFallbackContainer(),
         );
@@ -124,7 +105,7 @@ class AppNetworkImage extends StatelessWidget {
         maxHeightDiskCache: 800,
         fadeInDuration: const Duration(milliseconds: 150),
         fadeOutDuration: const Duration(milliseconds: 100),
-        placeholder: (context, url) => _buildLoadingPlaceholder(),
+        placeholder: (context, url) => _buildFallbackContainer(),
         errorWidget: (context, url, error) => _buildFallbackContainer(),
       );
     }

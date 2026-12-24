@@ -1,7 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:audio_session/audio_session.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'package:artable_app/core/utils/media_url_utils.dart';
 
 /// Shared BGM player for Challenge Arena / trending reels / video detail.
 ///
@@ -27,6 +34,95 @@ class ReelBgmPlaybackService {
   /// While true, [sync]/[ensurePlaying] are no-ops — used when Share/Comments
   /// cover the feed before widgets rebuild with forcePaused.
   static bool _navigationLocked = false;
+  static final Map<String, Future<File?>> _audioCacheInFlight = {};
+  static final Map<String, String> _audioLocalPaths = {};
+  static Directory? _bgmCacheDir;
+
+  static Future<Directory> _getBgmCacheDir() async {
+    if (_bgmCacheDir != null) return _bgmCacheDir!;
+    final tmp = await getTemporaryDirectory();
+    final dir = Directory('${tmp.path}/bgm_cache');
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
+    return _bgmCacheDir = dir;
+  }
+
+  static String _cacheKey(String url) =>
+      md5.convert(utf8.encode(url.trim())).toString();
+
+  static Future<File?> _getCachedAudioFile(String url) async {
+    final resolved = MediaUrlUtils.resolve(url).trim();
+    if (resolved.isEmpty) return null;
+    if (!resolved.startsWith('http://') && !resolved.startsWith('https://')) {
+      final f = File(resolved.replaceFirst('file://', ''));
+      if (f.existsSync() && f.lengthSync() > 1024) return f;
+      return null;
+    }
+    final knownPath = _audioLocalPaths[resolved];
+    if (knownPath != null) {
+      final f = File(knownPath);
+      if (f.existsSync() && f.lengthSync() > 4096) return f;
+    }
+    try {
+      final dir = await _getBgmCacheDir();
+      final f = File('${dir.path}/${_cacheKey(resolved)}.audio');
+      if (f.existsSync() && f.lengthSync() > 4096) {
+        _audioLocalPaths[resolved] = f.path;
+        return f;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Downloads [rawUrl] into local disk cache so subsequent plays start with 0 lag.
+  static Future<File?> precacheAudioUrl(String? rawUrl) async {
+    if (rawUrl == null || rawUrl.trim().isEmpty || rawUrl.trim() == 'null') {
+      return null;
+    }
+    final resolved = MediaUrlUtils.resolve(rawUrl).trim();
+    if (!resolved.startsWith('http://') && !resolved.startsWith('https://')) {
+      return _getCachedAudioFile(resolved);
+    }
+    final existing = await _getCachedAudioFile(resolved);
+    if (existing != null) return existing;
+
+    final inflight = _audioCacheInFlight[resolved];
+    if (inflight != null) return inflight;
+
+    final future = () async {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
+      try {
+        final req = await client.getUrl(Uri.parse(resolved));
+        final res = await req.close().timeout(const Duration(seconds: 20));
+        if (res.statusCode < 200 || res.statusCode >= 300) return null;
+        final dir = await _getBgmCacheDir();
+        final tmpFile = File('${dir.path}/${_cacheKey(resolved)}.part');
+        final outFile = File('${dir.path}/${_cacheKey(resolved)}.audio');
+        final sink = tmpFile.openWrite();
+        await res.forEach(sink.add);
+        await sink.flush();
+        await sink.close();
+        if (tmpFile.existsSync() && tmpFile.lengthSync() > 4096) {
+          if (outFile.existsSync()) outFile.deleteSync();
+          tmpFile.renameSync(outFile.path);
+          _audioLocalPaths[resolved] = outFile.path;
+          return outFile;
+        }
+        if (tmpFile.existsSync()) tmpFile.deleteSync();
+      } catch (e) {
+        debugPrint('ReelBgmPlaybackService precache error: $e');
+      } finally {
+        client.close(force: true);
+        _audioCacheInFlight.remove(resolved);
+      }
+      return null;
+    }();
+
+    _audioCacheInFlight[resolved] = future;
+    return future;
+  }
 
   static String? get activeReelId => _activeReelId;
   static bool get isWantPlaying => _wantPlaying;
@@ -244,9 +340,16 @@ class ReelBgmPlaybackService {
       await player.stop();
     } catch (_) {}
     final safeStart = startMs < 0 ? 0 : startMs;
-    // Prefer plain URL load — ClippingAudioSource often fails on remote MP3s
-    // (end beyond stream length), which left video muted with no BGM.
-    await player.setUrl(url).timeout(const Duration(seconds: 8));
+    final resolvedUrl = MediaUrlUtils.resolve(url).trim();
+    final cachedFile = await _getCachedAudioFile(resolvedUrl);
+    if (cachedFile != null) {
+      await player.setFilePath(cachedFile.path);
+    } else {
+      unawaited(precacheAudioUrl(resolvedUrl));
+      // Prefer plain URL load — ClippingAudioSource often fails on remote MP3s
+      // (end beyond stream length), which left video muted with no BGM.
+      await player.setUrl(resolvedUrl).timeout(const Duration(seconds: 8));
+    }
     await player.setLoopMode(LoopMode.one);
     _loadedUrl = url;
     _loadedStartMs = safeStart;
@@ -318,7 +421,7 @@ class ReelBgmPlaybackService {
           windowChanged ||
           reelChanged ||
           !player.playing ||
-          drift > 450) {
+          drift > 250) {
         try {
           await player.seek(Duration(milliseconds: targetMs));
         } catch (_) {}

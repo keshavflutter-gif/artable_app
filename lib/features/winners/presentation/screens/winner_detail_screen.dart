@@ -83,7 +83,10 @@ class WinnerDetailScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SingleChildScrollView(
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -564,6 +567,7 @@ class WinnerDetailScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

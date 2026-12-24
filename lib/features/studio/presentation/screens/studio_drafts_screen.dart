@@ -202,7 +202,7 @@ class _StudioDraftsScreenState extends State<StudioDraftsScreen> {
       },
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      bottomNavigationBar: _isSelectionMode
+      bottomNavigationBar: (_isSelectionMode && drafts.isNotEmpty)
           ? Container(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
               decoration: BoxDecoration(
@@ -952,6 +952,12 @@ class _EmptyState extends StatelessWidget {
             Text(
               'No drafts yet',
               style: AppTextStyles.displaySemiBold14.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Record or upload a video and save it as a draft to see it here.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.hint12,
             ),
           ],
         ),

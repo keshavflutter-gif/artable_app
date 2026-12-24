@@ -531,6 +531,19 @@ class MyVideoItem {
     );
   }
 
+  bool get isUnderReview {
+    final s = status.toLowerCase().trim();
+    final sl = statusLabel?.toLowerCase().trim() ?? '';
+    final sb = statusBadge?.label.toLowerCase().trim() ?? '';
+    bool matches(String v) =>
+        v == 'under_review' ||
+        v == 'pending_review' ||
+        v == 'pending' ||
+        v.contains('under review') ||
+        v.contains('pending review');
+    return matches(s) || matches(sl) || matches(sb);
+  }
+
   bool get isDraft {
     if (canContinueDraft) return true;
     final s = status.toLowerCase().trim();

@@ -198,7 +198,7 @@ class _WinnersScreenState extends State<WinnersScreen> {
                           ),
 
                         // Loading Indicator
-                        if (state.isLoading && !state.hasLoaded)
+                        if (state.isLoading)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 60),
                             child: Center(

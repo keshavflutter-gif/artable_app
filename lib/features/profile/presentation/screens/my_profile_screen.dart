@@ -1309,24 +1309,26 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: _buildSmallActionButton(
-                          icon: Icons.share_outlined,
-                          label: 'Share',
-                          onTap: () {
-                            unawaited(VideoShareHelper.precacheVideo(video.videoUrl, videoId: video.id));
-                            context.push(
-                              '${AppRoutes.shareReport}?id=${video.id}',
-                              extra: {
-                                'reelId': video.id,
-                                'videoUrl': video.videoUrl,
-                                'title': video.title,
-                              },
-                            );
-                          },
+                      if (!video.isUnderReview) ...[
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: _buildSmallActionButton(
+                            icon: Icons.share_outlined,
+                            label: 'Share',
+                            onTap: () {
+                              unawaited(VideoShareHelper.precacheVideo(video.videoUrl, videoId: video.id));
+                              context.push(
+                                '${AppRoutes.shareReport}?id=${video.id}',
+                                extra: {
+                                  'reelId': video.id,
+                                  'videoUrl': video.videoUrl,
+                                  'title': video.title,
+                                },
+                              );
+                            },
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
               ],

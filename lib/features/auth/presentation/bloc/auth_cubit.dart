@@ -1351,7 +1351,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<bool> deleteAccount({
-    required String password,
+    String? password,
     String? reason,
   }) async {
     if (state.isLoading) return false;

@@ -86,8 +86,8 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
 
     _challengeId = Validators.isRealDatabaseId(rawChallengeId) ? rawChallengeId : '';
 
-    if (!challengesCubit.hasLoadedCategories && !challengesCubit.isLoadingCategories) {
-      challengesCubit.loadCategories();
+    if (!challengesCubit.isLoadingCategories) {
+      challengesCubit.loadCategories(forceRefresh: true);
     }
 
     if (Validators.isRealDatabaseId(_challengeId)) {
@@ -122,7 +122,10 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
       if (Validators.isRealDatabaseId(detail?.category?.id)) {
         _categoryId = detail!.category!.id;
       } else if (challengesCubit.categoriesResponse?.data.isNotEmpty == true) {
-        _categoryId = challengesCubit.categoriesResponse!.data.first.id;
+        final activeCats = challengesCubit.categoriesResponse!.data
+            .where((c) => c.isActive && c.liveChallenges > 0)
+            .toList();
+        _categoryId = activeCats.isNotEmpty ? activeCats.first.id : '';
       } else {
         _categoryId = '';
       }
@@ -1071,7 +1074,9 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
     }
 
     if (!Validators.isRealDatabaseId(_categoryId)) {
-      final cats = cubit.categoriesResponse?.data ?? [];
+      final cats = (cubit.categoriesResponse?.data ?? [])
+          .where((c) => c.isActive && c.liveChallenges > 0)
+          .toList();
       if (cats.isNotEmpty) {
         setState(() => _categoryId = cats.first.id);
       }
@@ -1257,7 +1262,10 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
 
       final apiCats = challengesCubit.categoriesResponse?.data ?? [];
       for (final c in apiCats) {
-        if (c.id.isNotEmpty && c.name.isNotEmpty) {
+        if (c.id.isNotEmpty &&
+            c.name.isNotEmpty &&
+            c.isActive &&
+            c.liveChallenges > 0) {
           categoryMap[c.id] = c.name;
         }
       }

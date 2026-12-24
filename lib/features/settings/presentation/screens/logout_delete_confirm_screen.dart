@@ -25,11 +25,13 @@ class LogoutDeleteConfirmScreen extends StatelessWidget {
     final isDelete = mode == 'delete';
     return Scaffold(
       backgroundColor: Colors.black.withValues(alpha: 0.45),
-      body: Center(
-        child: SingleChildScrollView(
-          child: LogoutConfirmDialogContent(
-            isDelete: isDelete,
-            onClose: () => context.pop(),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            child: LogoutConfirmDialogContent(
+              isDelete: isDelete,
+              onClose: () => context.pop(),
+            ),
           ),
         ),
       ),
@@ -75,8 +77,9 @@ class _LogoutConfirmDialogContentState extends State<LogoutConfirmDialogContent>
 
   Future<void> _handleConfirm() async {
     final isDelete = widget.isDelete;
+    final isSocialLogin = context.read<AuthCubit>().isSocialLogin;
 
-    if (isDelete && _passwordController.text.isEmpty) {
+    if (isDelete && !isSocialLogin && _passwordController.text.isEmpty) {
       setState(() {
         _errorMessage = 'Please enter your password to delete account.';
       });
@@ -91,7 +94,7 @@ class _LogoutConfirmDialogContentState extends State<LogoutConfirmDialogContent>
     try {
       if (isDelete) {
         final success = await context.read<AuthCubit>().deleteAccount(
-          password: _passwordController.text,
+          password: isSocialLogin ? null : _passwordController.text,
           reason: _reasonController.text.trim().isNotEmpty
               ? _reasonController.text.trim()
               : null,
@@ -116,7 +119,10 @@ class _LogoutConfirmDialogContentState extends State<LogoutConfirmDialogContent>
           final err = context.read<AuthCubit>().state.errorMessage;
           setState(() {
             _isProcessing = false;
-            _errorMessage = err ?? 'Failed to delete account. Please check your password.';
+            _errorMessage = err ??
+                (isSocialLogin
+                    ? 'Failed to delete account. Please try again.'
+                    : 'Failed to delete account. Please check your password.');
           });
         }
       } else {
@@ -142,6 +148,9 @@ class _LogoutConfirmDialogContentState extends State<LogoutConfirmDialogContent>
   @override
   Widget build(BuildContext context) {
     final isDelete = widget.isDelete;
+    final isSocialLogin = context.select<AuthCubit, bool>(
+      (vm) => vm.isSocialLogin,
+    );
     final title = isDelete ? 'Delete account?' : 'Log out?';
     final subtitle = isDelete
         ? 'This permanently removes your profile, videos, and wallet history.'
@@ -244,38 +253,40 @@ class _LogoutConfirmDialogContentState extends State<LogoutConfirmDialogContent>
 
               // Extra Input Fields for Delete Account Mode
               if (isDelete) ...[
-                _buildFieldLabel('Password'),
-                const SizedBox(height: 6),
-                _buildDialogField(
-                  controller: _passwordController,
-                  hintText: 'Enter your password',
-                  icon: Icons.lock_outline_rounded,
-                  obscureText: _obscurePassword,
-                  hasError: _errorMessage != null &&
-                      _passwordController.text.isEmpty,
-                  suffix: GestureDetector(
-                    onTap: _isProcessing
-                        ? null
-                        : () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 2,
-                        vertical: 8,
-                      ),
-                      child: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        size: 18,
-                        color: const Color(0xFF7A7090),
+                if (!isSocialLogin) ...[
+                  _buildFieldLabel('Password'),
+                  const SizedBox(height: 6),
+                  _buildDialogField(
+                    controller: _passwordController,
+                    hintText: 'Enter your password',
+                    icon: Icons.lock_outline_rounded,
+                    obscureText: _obscurePassword,
+                    hasError: _errorMessage != null &&
+                        _passwordController.text.isEmpty,
+                    suffix: GestureDetector(
+                      onTap: _isProcessing
+                          ? null
+                          : () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 2,
+                          vertical: 8,
+                        ),
+                        child: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                          color: const Color(0xFF7A7090),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
+                ],
                 _buildFieldLabel('Reason (Optional)'),
                 const SizedBox(height: 6),
                 _buildDialogField(

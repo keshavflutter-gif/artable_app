@@ -307,6 +307,16 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
               if (vUrl != null && vUrl.isNotEmpty) {
                 await VideoCacheManager.precacheVideo(vUrl);
               }
+              final mMeta = ReelHelpers.resolveMusic(
+                musicUrl: nextItem.reel!['musicUrl']?.toString(),
+                musicName: (nextItem.reel!['musicName'] ?? nextItem.reel!['music'])?.toString(),
+                description: (nextItem.reel!['description'] ?? nextItem.reel!['caption'])?.toString(),
+                videoId: nextItem.reel!['id']?.toString(),
+                resolveAudioUrl: (name) => MusicApiService.resolveByName(name)?.audioUrl,
+              );
+              if (mMeta != null && mMeta.url.isNotEmpty) {
+                unawaited(ReelBgmPlaybackService.precacheAudioUrl(mMeta.url));
+              }
             }
           }
         }
@@ -1280,98 +1290,102 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
                     bottom: actionsBottom,
                     child: Column(
                       children: [
-                        _ActionBtn(
-                          icon: liked ? Icons.favorite : Icons.favorite_border,
-                          count: likesText,
-                          active: liked,
-                          onTap: () => context
-                              .read<ReelsCubit>()
-                              .toggleLike(reelId, fallbackVideo: reel),
-                        ),
-                        const SizedBox(height: 14),
-                        _ActionBtn(
-                          icon: Icons.chat_bubble_outline,
-                          count: commentsText,
-                          onTap: () => unawaited(
-                                _pushWhileCovered(
-                                  '${AppRoutes.comments}?id=$reelId',
+                        if (!ReelHelpers.isUnderReview(reel)) ...[
+                          _ActionBtn(
+                            icon: liked ? Icons.favorite : Icons.favorite_border,
+                            count: likesText,
+                            active: liked,
+                            onTap: () => context
+                                .read<ReelsCubit>()
+                                .toggleLike(reelId, fallbackVideo: reel),
+                          ),
+                          const SizedBox(height: 14),
+                          _ActionBtn(
+                            icon: Icons.chat_bubble_outline,
+                            count: commentsText,
+                            onTap: () => unawaited(
+                                  _pushWhileCovered(
+                                    '${AppRoutes.comments}?id=$reelId',
+                                  ),
                                 ),
-                              ),
-                        ),
-                        const SizedBox(height: 14),
-                        Builder(
-                          builder: (context) {
-                            final myRating = reelsProvider.getUserRating(reelId) ??
-                                double.tryParse(
-                                  reel['userRating']?.toString() ?? '',
-                                );
-                            final isRated = (myRating != null && myRating > 0) ||
-                                reel['isRated'] == true;
-                            return _ActionBtn(
-                              icon: Icons.star,
-                              count: isRated ? 'Rated' : 'Rate',
-                              rateStyle: !isRated,
-                              muted: isRated,
-                              onTap: () => _openRating(reelId, reel),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 14),
+                          ),
+                          const SizedBox(height: 14),
+                          Builder(
+                            builder: (context) {
+                              final myRating = reelsProvider.getUserRating(reelId) ??
+                                  double.tryParse(
+                                    reel['userRating']?.toString() ?? '',
+                                  );
+                              final isRated = (myRating != null && myRating > 0) ||
+                                  reel['isRated'] == true;
+                              return _ActionBtn(
+                                icon: Icons.star,
+                                count: isRated ? 'Rated' : 'Rate',
+                                rateStyle: !isRated,
+                                muted: isRated,
+                                onTap: () => _openRating(reelId, reel),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                         _ActionBtn(
                           icon: Icons.speed,
                           count: _playbackSpeed == 1.0 ? 'Speed' : '${_playbackSpeed.toStringAsFixed(1)}x',
                           active: _playbackSpeed != 1.0,
                           onTap: _openSpeedBottomSheet,
                         ),
-                        const SizedBox(height: 14),
-                        _ActionBtn(
-                          icon: Icons.share_outlined,
-                          count: sharesText,
-                          onTap: () {
-                            final rawUrl = reel['videoUrl'] ??
-                                reel['video_url'] ??
-                                reel['video'] ??
-                                reel['mediaUrl'];
-                            final vUrl = (rawUrl is String && rawUrl.isNotEmpty && rawUrl != 'null')
-                                ? rawUrl
-                                : '';
-                            unawaited(VideoShareHelper.precacheVideo(vUrl, videoId: reelId));
-                            unawaited(_pushWhileCovered(
-                              '${AppRoutes.shareReport}?id=$reelId',
-                              extra: {
-                                'reelId': reelId,
-                                'videoUrl': vUrl,
-                                'title': reel['title']?.toString(),
-                                'caption': ReelHelpers.cleanDescription(
-                                  (reel['caption'] ?? reel['description'])
-                                      ?.toString(),
-                                ),
-                                'musicUrl': resolvedMusic?.url,
-                                'musicName': resolvedMusic?.name,
-                                'musicStartSeconds':
-                                    resolvedMusic?.startSeconds,
-                                'musicCropDuration':
-                                    resolvedMusic?.durationSeconds,
-                                'description':
-                                    (reel['description'] ?? reel['caption'])
+                        if (!ReelHelpers.isUnderReview(reel)) ...[
+                          const SizedBox(height: 14),
+                          _ActionBtn(
+                            icon: Icons.share_outlined,
+                            count: sharesText,
+                            onTap: () {
+                              final rawUrl = reel['videoUrl'] ??
+                                  reel['video_url'] ??
+                                  reel['video'] ??
+                                  reel['mediaUrl'];
+                              final vUrl = (rawUrl is String && rawUrl.isNotEmpty && rawUrl != 'null')
+                                  ? rawUrl
+                                  : '';
+                              unawaited(VideoShareHelper.precacheVideo(vUrl, videoId: reelId));
+                              unawaited(_pushWhileCovered(
+                                '${AppRoutes.shareReport}?id=$reelId',
+                                extra: {
+                                  'reelId': reelId,
+                                  'videoUrl': vUrl,
+                                  'title': reel['title']?.toString(),
+                                  'caption': ReelHelpers.cleanDescription(
+                                    (reel['caption'] ?? reel['description'])
                                         ?.toString(),
-                              },
-                            ));
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        _ActionBtn(
-                          icon: saved ? Icons.bookmark : Icons.bookmark_border,
-                          count: savesText,
-                          active: saved,
-                          onTap: () {
-                            final cubit = context.read<ReelsCubit>();
-                            if (cubit.getVideo(reelId) == null) {
-                              cubit.syncVideos([Map<String, dynamic>.from(reel)]);
-                            }
-                            unawaited(cubit.toggleBookmark(reelId));
-                          },
-                        ),
+                                  ),
+                                  'musicUrl': resolvedMusic?.url,
+                                  'musicName': resolvedMusic?.name,
+                                  'musicStartSeconds':
+                                      resolvedMusic?.startSeconds,
+                                  'musicCropDuration':
+                                      resolvedMusic?.durationSeconds,
+                                  'description':
+                                      (reel['description'] ?? reel['caption'])
+                                          ?.toString(),
+                                },
+                              ));
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          _ActionBtn(
+                            icon: saved ? Icons.bookmark : Icons.bookmark_border,
+                            count: savesText,
+                            active: saved,
+                            onTap: () {
+                              final cubit = context.read<ReelsCubit>();
+                              if (cubit.getVideo(reelId) == null) {
+                                cubit.syncVideos([Map<String, dynamic>.from(reel)]);
+                              }
+                              unawaited(cubit.toggleBookmark(reelId));
+                            },
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -2126,8 +2140,13 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
   /// Awaitable BGM sync — use before [VideoPlayerController.play] so music
   /// and video start together (remote MP3 load otherwise lags a few seconds).
   Future<void> _syncBgmAsync({bool play = true, bool forceSeek = false}) async {
-    // Hard stop when leaving / pausing — deactivate alone can miss a key mismatch
-    // and leave music running under Share & Report.
+    // Hard stop when pausing / leaving an active reel (e.g. forcePaused).
+    // If this widget is no longer active (user swiped to another reel), use
+    // owner-checked deactivate() so an outgoing reel NEVER kills the new reel's BGM.
+    if (!widget.isActive) {
+      unawaited(ReelBgmPlaybackService.deactivate(_bgmReelKey));
+      return;
+    }
     if (!play || widget.forcePaused) {
       ReelBgmPlaybackService.killNow();
       unawaited(ReelBgmPlaybackService.pause());
@@ -2140,10 +2159,6 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
     // Lock only blocks BGM restart — never pause the video here (a leaked lock
     // after Rating used to freeze playback permanently).
     if (ReelBgmPlaybackService.isNavigationLocked) {
-      return;
-    }
-    if (!widget.isActive) {
-      unawaited(ReelBgmPlaybackService.deactivate(_bgmReelKey));
       return;
     }
     final url = _bgmUrl;
@@ -2198,8 +2213,9 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
     _startStallWatch();
     if (_hasBgm) {
       ReelBgmPlaybackService.ensurePlaying(reelId: _bgmReelKey);
-      // Finish any remaining BGM seek/load without holding the video.
-      unawaited(_syncBgmAsync(play: true, forceSeek: false).then((_) {
+      // Finish any remaining BGM seek/load without holding the video,
+      // forcing a position sync so late-buffered audio aligns with video.
+      unawaited(_syncBgmAsync(play: true, forceSeek: true).then((_) {
         if (!mounted || !widget.isActive || widget.forcePaused) return;
         ReelBgmPlaybackService.ensurePlaying(reelId: _bgmReelKey);
       }));
@@ -2366,7 +2382,11 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
       await _playVideoWithBgm(active);
     } else {
       unawaited(active.pause());
-      _syncBgm(play: false);
+      if (widget.isActive) {
+        _syncBgm(play: false);
+      } else {
+        unawaited(ReelBgmPlaybackService.deactivate(_bgmReelKey));
+      }
     }
   }
 
@@ -2435,7 +2455,7 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
         }
       } else if (widget.preloadNext || widget.preloadPrev) {
         _stopStallWatch();
-        _syncBgm(play: false);
+        unawaited(ReelBgmPlaybackService.deactivate(_bgmReelKey));
         if (active != null && _isInitialized) {
           if (oldWidget.isActive) {
             unawaited(_resetToStart(thenPlay: false));
@@ -2446,7 +2466,7 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
           _initVideo();
         }
       } else {
-        _syncBgm(play: false);
+        unawaited(ReelBgmPlaybackService.deactivate(_bgmReelKey));
         if (active != null && _isInitialized) {
           active.pause();
         }

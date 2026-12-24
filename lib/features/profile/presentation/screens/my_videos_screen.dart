@@ -630,24 +630,26 @@ class _FigmaMyVideoCard extends StatelessWidget {
                           },
                         ),
                       ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: _buildSmallActionButton(
-                          icon: Icons.share_outlined,
-                          label: 'Share',
-                          onTap: () {
-                            unawaited(VideoShareHelper.precacheVideo(item.videoUrl, videoId: item.id));
-                            context.push(
-                              '${AppRoutes.shareReport}?id=${item.id}',
-                              extra: {
-                                'reelId': item.id,
-                                'videoUrl': item.videoUrl,
-                                'title': item.title,
-                              },
-                            );
-                          },
+                      if (!item.isUnderReview) ...[
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: _buildSmallActionButton(
+                            icon: Icons.share_outlined,
+                            label: 'Share',
+                            onTap: () {
+                              unawaited(VideoShareHelper.precacheVideo(item.videoUrl, videoId: item.id));
+                              context.push(
+                                '${AppRoutes.shareReport}?id=${item.id}',
+                                extra: {
+                                  'reelId': item.id,
+                                  'videoUrl': item.videoUrl,
+                                  'title': item.title,
+                                },
+                              );
+                            },
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
               ],

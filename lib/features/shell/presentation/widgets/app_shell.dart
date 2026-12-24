@@ -64,7 +64,13 @@ class AppShell extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: body,
+      body: shouldShow
+          ? body
+          : SafeArea(
+              top: false,
+              bottom: true,
+              child: body,
+            ),
       bottomNavigationBar: shouldShow
           ? ArtableBottomNav(
               currentPath: currentPath,

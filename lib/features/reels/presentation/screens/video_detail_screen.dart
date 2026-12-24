@@ -917,18 +917,54 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
 
                   const SizedBox(height: 14),
 
-                  // 4. 4-Column Engagement Stats Row (Views, Likes, Comments, Shares)
-                  _buildEngagementStats(reel),
+                  if (ReelHelpers.isUnderReview(reel)) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF8EB),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFFFD89A),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 18,
+                            color: Color(0xFFD97706),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Under Review — Views, likes, comments, shares and ratings will appear once approved.',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF92400E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else ...[
+                    // 4. 4-Column Engagement Stats Row (Views, Likes, Comments, Shares)
+                    _buildEngagementStats(reel),
 
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 14),
 
-                  // 5. Avg. Talent Score Banner
-                  _buildTalentScoreBanner(reel),
+                    // 5. Avg. Talent Score Banner
+                    _buildTalentScoreBanner(reel),
 
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                  // 6. Rate This Talent Button (Vivid Gradient)
-                  _buildRateButton(reel),
+                    // 6. Rate This Talent Button (Vivid Gradient)
+                    _buildRateButton(reel),
+                  ],
 
                   const SizedBox(height: 10),
 
@@ -1220,32 +1256,33 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                   ),
                 ),
 
-                // 6. Top-Right Save / Bookmark Icon
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => context.read<ReelsCubit>().toggleBookmark(reelId),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isSaved
-                              ? const Color(0xFFFF3D77)
-                              : Colors.black.withValues(alpha: 0.45),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isSaved ? Icons.bookmark : Icons.bookmark_border,
-                          color: Colors.white,
-                          size: 18,
+                // 6. Top-Right Save / Bookmark Icon (hidden while under review)
+                if (!ReelHelpers.isUnderReview(reel))
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => context.read<ReelsCubit>().toggleBookmark(reelId),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: isSaved
+                                ? const Color(0xFFFF3D77)
+                                : Colors.black.withValues(alpha: 0.45),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isSaved ? Icons.bookmark : Icons.bookmark_border,
+                            color: Colors.white,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
 
                 // 7. Center Play Button (Shown when paused or not loading)
                 if (!_isStageLoading &&
@@ -1456,7 +1493,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$views views',
+                      ReelHelpers.isUnderReview(currentVideo)
+                          ? 'Under Review'
+                          : '$views views',
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 11,
