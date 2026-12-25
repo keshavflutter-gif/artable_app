@@ -16,6 +16,8 @@ import 'package:artable_app/features/trending/data/repositories/videos_repositor
 import 'package:artable_app/core/utils/validators.dart';
 import 'package:artable_app/data/datasources/music_api_service.dart';
 import 'package:artable_app/core/utils/reel_helpers.dart';
+import 'package:artable_app/core/utils/video_export_utils.dart';
+import 'package:artable_app/core/utils/studio_video_player_utils.dart';
 import 'package:artable_app/features/profile/presentation/bloc/profile_cubit.dart';
 import 'package:artable_app/features/profile/presentation/bloc/my_videos_cubit.dart';
 import 'package:artable_app/features/reels/presentation/bloc/reels_cubit.dart';
@@ -137,6 +139,22 @@ class _StudioUploadScreenState extends State<StudioUploadScreen> {
       videoPath = studioCubit.recordedVideoPath ??
           (mergedClips.isNotEmpty ? mergedClips.first : videoPath);
 
+      bool clipsAlreadyMerged = false;
+      if (mergedClips.length > 1) {
+        final mergedFile = await VideoExportUtils.mergeClipsToSingleMp4(
+              clipPaths: mergedClips,
+              trimStarts: studioCubit.state.mergedClipTrimStarts,
+              trimEnds: studioCubit.state.mergedClipTrimEnds,
+            ) ??
+            await StudioVideoPlayerUtils.combineVideoFiles(mergedClips);
+        if (mergedFile == null) {
+          throw Exception('Could not merge clips for upload. Please try again.');
+        }
+        videoPath = mergedFile.path;
+        mergedClips = [mergedFile.path];
+        clipsAlreadyMerged = true;
+      }
+
       setState(() {
         _percent = 15;
         _stepIndex = 0;
@@ -210,6 +228,33 @@ class _StudioUploadScreenState extends State<StudioUploadScreen> {
           : (selectedTrack != null
               ? '${selectedTrack.title} — ${selectedTrack.artist}'
               : null);
+      String? resolvedMusicUrl = () {
+        final fromTrack = selectedTrack?.audioUrl.trim() ?? '';
+        if (fromTrack.isNotEmpty) return fromTrack;
+        final draftId = studioCubit.state.activeDraftId;
+        if (draftId != null && draftId.isNotEmpty) {
+          final cached = ReelHelpers.resolveMusic(videoId: draftId);
+          final url = cached?.url.trim() ?? '';
+          if (url.isNotEmpty) return url;
+        }
+        return null;
+      }();
+
+      bool bakedMusicIntoVideo = false;
+      if (resolvedMusicUrl != null && resolvedMusicUrl.isNotEmpty) {
+        final mixedFile = await VideoExportUtils.mixVideoAndMusic(
+          videoPath: videoPath,
+          musicUrl: resolvedMusicUrl,
+          originalAudioVolume: studioCubit.isMuted ? 0.0 : studioCubit.originalAudioVolume,
+          musicVolume: studioCubit.musicVolume,
+          musicStartSeconds: studioCubit.musicStartSeconds,
+        );
+        if (mixedFile != null) {
+          videoPath = mixedFile.path;
+          bakedMusicIntoVideo = true;
+        }
+      }
+
       final res = await videosRepo.createVideo(
         title: title,
         videoPathOrUrl: videoPath,
@@ -220,13 +265,17 @@ class _StudioUploadScreenState extends State<StudioUploadScreen> {
         challengeId: challengeId,
         sessionToken: authCubit.sessionToken,
         refreshToken: authCubit.refreshToken,
-        videoTrimStartSeconds: studioCubit.state.videoTrimStartSeconds > 0
+        videoTrimStartSeconds: (!clipsAlreadyMerged &&
+                studioCubit.state.videoTrimStartSeconds > 0)
             ? studioCubit.state.videoTrimStartSeconds
             : null,
-        videoTrimEndSeconds: studioCubit.state.videoTrimEndSeconds,
-        mergedClipTrimStarts: studioCubit.state.mergedClipTrimStarts,
-        mergedClipTrimEnds: studioCubit.state.mergedClipTrimEnds,
-        mergedClipPaths: mergedClips.isNotEmpty ? mergedClips : null,
+        videoTrimEndSeconds:
+            clipsAlreadyMerged ? null : studioCubit.state.videoTrimEndSeconds,
+        mergedClipTrimStarts:
+            clipsAlreadyMerged ? null : studioCubit.state.mergedClipTrimStarts,
+        mergedClipTrimEnds:
+            clipsAlreadyMerged ? null : studioCubit.state.mergedClipTrimEnds,
+        mergedClipPaths: mergedClips.length > 1 ? mergedClips : null,
         onUploadProgress: (sent, total) {
           if (!mounted || total <= 0) return;
           final pct = 30 + ((sent / total) * 55).round();
@@ -241,20 +290,11 @@ class _StudioUploadScreenState extends State<StudioUploadScreen> {
         avatarUrl: realAvatar,
         userId: realUserId,
         musicName: resolvedMusicName,
-        musicUrl: () {
-          final fromTrack = selectedTrack?.audioUrl.trim() ?? '';
-          if (fromTrack.isNotEmpty) return fromTrack;
-          // Fallback: draft / session may keep URL under music meta.
-          final draftId = studioCubit.state.activeDraftId;
-          if (draftId != null && draftId.isNotEmpty) {
-            final cached = ReelHelpers.resolveMusic(videoId: draftId);
-            final url = cached?.url.trim() ?? '';
-            if (url.isNotEmpty) return url;
-          }
-          return null;
-        }(),
-        musicStartSeconds: selectedTrack != null ? studioCubit.musicStartSeconds : null,
-        musicCropDuration: selectedTrack != null ? studioCubit.musicCropDuration : null,
+        musicUrl: bakedMusicIntoVideo ? null : resolvedMusicUrl,
+        musicStartSeconds:
+            (!bakedMusicIntoVideo && selectedTrack != null) ? studioCubit.musicStartSeconds : null,
+        musicCropDuration:
+            (!bakedMusicIntoVideo && selectedTrack != null) ? studioCubit.musicCropDuration : null,
         filterId: studioCubit.effectiveRecordingFilter,
         beautyOn: studioCubit.recordingBeautyOn,
         beautyIntensity: studioCubit.recordingBeautyIntensity,

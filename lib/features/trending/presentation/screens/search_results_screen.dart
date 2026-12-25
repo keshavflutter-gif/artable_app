@@ -246,7 +246,11 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
                     child: Column(
                       children: [
                         AppImage(
-                          url: c['avatarUrl'] as String? ?? '',
+                          url: (c['profilePhotoUrl'] ??
+                                  c['avatarUrl'] ??
+                                  c['profileImage'] ??
+                                  '')
+                              .toString(),
                           width: 56,
                           height: 56,
                           borderRadius: BorderRadius.circular(28),
@@ -326,17 +330,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
         return ListTile(
           onTap: () => context.push('/public-profile?id=${c['id']}'),
           leading: AppImage(
-            url: c['avatarUrl'] as String? ?? '',
+            url: (c['profilePhotoUrl'] ??
+                    c['avatarUrl'] ??
+                    c['profileImage'] ??
+                    '')
+                .toString(),
             width: 48,
             height: 48,
             borderRadius: BorderRadius.circular(24),
           ),
           title: Text(
-            c['name'] as String? ?? '',
+            (c['fullName'] ?? c['name'] ?? c['username'] ?? '').toString(),
             style: AppTextStyles.displaySemiBold14,
           ),
           subtitle: Text(
-            '@${c['handle'] ?? ''}',
+            '@${c['username'] ?? c['handle'] ?? ''}',
             style: AppTextStyles.body.copyWith(
               color: AppColors.textSoft,
               fontSize: 12,

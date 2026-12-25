@@ -818,11 +818,14 @@ class ReelsCubit extends Cubit<ReelsState> {
       final int currentViews = TrendingVideoItem.parseCount(
         v['viewsCount'] ?? v['viewCount'] ?? v['views'],
       );
-      final int newViews = currentViews + 1;
-      v['views'] = TrendingVideoItem.formatCount(newViews);
-      v['viewsCount'] = newViews;
-      v['viewCount'] = newViews;
-      emit(state.copyWith(videos: videos));
+      // Avoid 0 -> 1 -> realCount jerk on stubs whose real count hasn't loaded yet.
+      if (currentViews > 0) {
+        final int newViews = currentViews + 1;
+        v['views'] = TrendingVideoItem.formatCount(newViews);
+        v['viewsCount'] = newViews;
+        v['viewCount'] = newViews;
+        emit(state.copyWith(videos: videos));
+      }
     }
 
     try {

@@ -222,6 +222,7 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
 
   bool _lastStageBuffering = false;
   bool _lastStagePlaying = false;
+  bool _bgmPausedForBuffering = false;
   int _lastStagePosMs = -1;
   DateTime? _lastStageBgmLoopAt;
 
@@ -262,6 +263,19 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
       }
     } else {
       _lastStagePosMs = posMs;
+    }
+
+    if (!_isStageUserPaused && !_routeCovered && _resolveReelMusic()?.url.isNotEmpty == true) {
+      if (!playing || buffering) {
+        if (!_bgmPausedForBuffering) {
+          _bgmPausedForBuffering = true;
+          ReelBgmPlaybackService.killNow();
+          unawaited(ReelBgmPlaybackService.pause());
+        }
+      } else if (_bgmPausedForBuffering) {
+        _bgmPausedForBuffering = false;
+        _syncStageBgm(play: true);
+      }
     }
 
     if (buffering == _lastStageBuffering && playing == _lastStagePlaying) {
@@ -499,13 +513,6 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
         await controller.setLooping(true);
         final hasBgm = _resolveReelMusic(reelMap)?.url.isNotEmpty == true;
         await controller.setVolume(hasBgm ? 0.0 : 1.0);
-        // Short BGM head-start only — never block picture on slow MP3 load.
-        if (hasBgm && !_routeCovered) {
-          try {
-            await _syncStageBgmAsync(play: true)
-                .timeout(const Duration(milliseconds: 700));
-          } catch (_) {}
-        }
         if (!mounted || gen != _stageInitGeneration) {
           try {
             await controller.dispose();
@@ -517,11 +524,23 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
           await controller.play();
           _startStageStallWatch();
           if (hasBgm) {
-            ReelBgmPlaybackService.ensurePlaying();
-            unawaited(_syncStageBgmAsync(play: true).then((_) {
-              if (!mounted || _routeCovered || _isStageUserPaused) return;
-              ReelBgmPlaybackService.ensurePlaying();
-            }));
+            if (controller.value.isBuffering || !controller.value.isPlaying) {
+              _bgmPausedForBuffering = true;
+              ReelBgmPlaybackService.killNow();
+              unawaited(ReelBgmPlaybackService.pause());
+            } else {
+              _bgmPausedForBuffering = false;
+              unawaited(_syncStageBgmAsync(play: true).then((_) {
+                if (!mounted || _routeCovered || _isStageUserPaused) return;
+                final active = _stageController;
+                if (active == null ||
+                    active.value.isBuffering ||
+                    !active.value.isPlaying) {
+                  return;
+                }
+                ReelBgmPlaybackService.ensurePlaying();
+              }));
+            }
           }
         }
 

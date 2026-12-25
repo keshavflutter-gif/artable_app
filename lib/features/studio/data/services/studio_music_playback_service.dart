@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 
 import 'package:artable_app/features/studio/presentation/bloc/studio_cubit.dart';
 import 'package:artable_app/data/datasources/music_api_service.dart';
+import 'package:artable_app/features/reels/data/services/reel_bgm_playback_service.dart';
 
 /// Plays the selected studio track during video recording and video editing.
 ///
@@ -113,6 +114,13 @@ class StudioMusicPlaybackService {
     });
   }
 
+  /// Maps a linear 0..1 UI slider value to a perceptual amplitude curve (v^2)
+  /// so low slider percentages (e.g. 20%-30%) sound noticeably softer.
+  static double _effectiveVolume(double sliderVolume) {
+    final clamped = sliderVolume.clamp(0.0, 1.0);
+    return clamped * clamped;
+  }
+
   static Future<void> _preloadLocked(StudioCubit studio, int epoch) async {
     final track = _resolveTrack(studio);
     if (track == null) {
@@ -128,7 +136,7 @@ class StudioMusicPlaybackService {
         _player != null &&
         !_isLoading) {
       try {
-        await _player!.setVolume(studio.musicVolume.clamp(0.0, 1.0));
+        await _player!.setVolume(_effectiveVolume(studio.musicVolume));
       } catch (_) {}
       return;
     }
@@ -162,9 +170,16 @@ class StudioMusicPlaybackService {
         return;
       }
 
-      await player.setUrl(url).timeout(const Duration(seconds: 8));
+      final cachedFile = await ReelBgmPlaybackService.getCachedAudioFile(url);
       if (epoch != _loadEpoch) return;
-      await player.setVolume(musicVolume.clamp(0.0, 1.0));
+      if (cachedFile != null) {
+        await player.setFilePath(cachedFile.path);
+      } else {
+        unawaited(ReelBgmPlaybackService.precacheAudioUrl(url));
+        await player.setUrl(url).timeout(const Duration(seconds: 8));
+      }
+      if (epoch != _loadEpoch) return;
+      await player.setVolume(_effectiveVolume(musicVolume));
       await player.setLoopMode(LoopMode.one);
       await player.setSpeed(1.0);
       _loadedTrackId = track.id;
@@ -221,7 +236,7 @@ class StudioMusicPlaybackService {
       final player = _player;
       if (player == null || _loadedTrackId != track.id) return;
 
-      await player.setVolume(studio.musicVolume.clamp(0.0, 1.0));
+      await player.setVolume(_effectiveVolume(studio.musicVolume));
       await player.setLoopMode(LoopMode.one);
 
       // Video globalPosition is source-time; music always plays at 1x and
@@ -272,7 +287,7 @@ class StudioMusicPlaybackService {
       final player = _player;
       if (player != null) {
         try {
-          await player.setVolume(volume.clamp(0.0, 1.0));
+          await player.setVolume(_effectiveVolume(volume));
         } catch (e) {
           debugPrint('StudioMusicPlaybackService setVolume error: $e');
         }
@@ -308,12 +323,14 @@ class StudioMusicPlaybackService {
     return effectiveMs.clamp(0, 3600000);
   }
 
-  /// Instantly pause audio playback synchronously without waiting for the async queue.
+  /// Instantly mute & pause audio playback synchronously without waiting for the async queue.
   static void directPause() {
+    _playEpoch++;
     try {
       final p = _player;
       if (p != null) {
-        p.pause();
+        unawaited(p.setVolume(0.0));
+        unawaited(p.pause());
       }
     } catch (e) {
       debugPrint('StudioMusicPlaybackService directPause error: $e');
@@ -321,12 +338,12 @@ class StudioMusicPlaybackService {
   }
 
   static Future<void> pause() async {
-    _playEpoch++;
     directPause();
     await _enqueue(() async {
       final player = _player;
-      if (player != null && player.playing) {
+      if (player != null) {
         try {
+          await player.setVolume(0.0);
           await player.pause();
         } catch (_) {}
       }

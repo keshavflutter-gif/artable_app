@@ -34,7 +34,13 @@ class ProfileCoverHeader extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                AppImage(url: coverUrl, fit: BoxFit.cover),
+                AppImage(
+                  url: coverUrl,
+                  width: MediaQuery.sizeOf(context).width,
+                  height: 150,
+                  fit: BoxFit.cover,
+                  placeholderIcon: Icons.landscape_rounded,
+                ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -96,6 +102,7 @@ class ProfileCoverHeader extends StatelessWidget {
                       width: 92,
                       height: 92,
                       fit: BoxFit.cover,
+                      placeholderIcon: Icons.person_rounded,
                     ),
                   ),
                 ),

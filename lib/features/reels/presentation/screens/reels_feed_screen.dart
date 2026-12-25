@@ -293,34 +293,54 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
   }
 
   void _precacheUpcomingReels(int page, List<_FeedItem> items) {
-    // Delay so the visible reel can stream without competing downloads.
+    // Warm metadata + BGM quickly (lightweight), then delay video MP4 downloads
+    // so the active reel never loses bandwidth and stalls mid-play.
     _precacheDelayTimer?.cancel();
-    _precacheDelayTimer = Timer(const Duration(seconds: 4), () {
+    _precacheDelayTimer = Timer(const Duration(milliseconds: 500), () {
       if (!mounted) return;
-      unawaited(() async {
-        for (final nextIdx in [page + 2, page + 3]) {
-          if (!mounted) return;
-          if (nextIdx >= 0 && nextIdx < items.length) {
-            final nextItem = items[nextIdx];
-            if (!nextItem.isAd && nextItem.reel != null) {
-              final vUrl = nextItem.reel!['videoUrl']?.toString();
-              if (vUrl != null && vUrl.isNotEmpty) {
-                await VideoCacheManager.precacheVideo(vUrl);
-              }
-              final mMeta = ReelHelpers.resolveMusic(
-                musicUrl: nextItem.reel!['musicUrl']?.toString(),
-                musicName: (nextItem.reel!['musicName'] ?? nextItem.reel!['music'])?.toString(),
-                description: (nextItem.reel!['description'] ?? nextItem.reel!['caption'])?.toString(),
-                videoId: nextItem.reel!['id']?.toString(),
-                resolveAudioUrl: (name) => MusicApiService.resolveByName(name)?.audioUrl,
-              );
-              if (mMeta != null && mMeta.url.isNotEmpty) {
-                unawaited(ReelBgmPlaybackService.precacheAudioUrl(mMeta.url));
-              }
+      for (int offset = 1; offset <= 5; offset++) {
+        final nextIdx = page + offset;
+        if (nextIdx >= 0 && nextIdx < items.length) {
+          final nextItem = items[nextIdx];
+          if (!nextItem.isAd && nextItem.reel != null) {
+            _fetchDetailForPage(nextIdx);
+            final nextReel = nextItem.reel!;
+            final mMeta = ReelHelpers.resolveMusic(
+              musicUrl: nextReel['musicUrl']?.toString(),
+              musicName:
+                  (nextReel['musicName'] ?? nextReel['music'])?.toString(),
+              description:
+                  (nextReel['description'] ?? nextReel['caption'])
+                      ?.toString(),
+              videoId: nextReel['id']?.toString(),
+              resolveAudioUrl: (name) =>
+                  MusicApiService.resolveByName(name)?.audioUrl,
+            );
+            if (mMeta != null && mMeta.url.isNotEmpty) {
+              unawaited(ReelBgmPlaybackService.precacheAudioUrl(mMeta.url));
             }
           }
         }
-      }());
+      }
+
+      _precacheDelayTimer = Timer(const Duration(seconds: 3), () {
+        if (!mounted) return;
+        unawaited(() async {
+          for (int offset = 1; offset <= 5; offset++) {
+            if (!mounted) return;
+            final nextIdx = page + offset;
+            if (nextIdx >= 0 && nextIdx < items.length) {
+              final nextItem = items[nextIdx];
+              if (!nextItem.isAd && nextItem.reel != null) {
+                final vUrl = nextItem.reel!['videoUrl']?.toString();
+                if (vUrl != null && vUrl.isNotEmpty) {
+                  await VideoCacheManager.precacheVideo(vUrl);
+                }
+              }
+            }
+          }
+        }());
+      });
     });
   }
 
@@ -366,6 +386,11 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
     WidgetsBinding.instance.addObserver(this);
     unawaited(WakelockPlus.enable());
     unawaited(StudioMusicPlaybackService.releaseForVideoPlayback());
+    if (MusicApiService.cachedTracks == null) {
+      unawaited(MusicApiService.fetchTracks().then((_) {
+        if (mounted) setState(() {});
+      }));
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final trendingCubit = context.read<TrendingVideosCubit>();
@@ -1731,6 +1756,7 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
   int _stallWatchPosMs = -1;
   DateTime? _stallFrozenSince;
   DateTime? _lastStallNudgeAt;
+  bool _bgmPausedForBuffering = false;
 
   /// Whether this reel should hold an initialized player right now.
   bool get _shouldHoldPlayer =>
@@ -2200,23 +2226,27 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
     // Free bandwidth for the active stream — background downloads stall mid-play.
     VideoCacheManager.cancelAllPrecachesExcept(widget.videoUrl);
     unawaited(controller.setVolume(_videoVolume));
-    // Never block picture on remote MP3 load (can take several seconds).
-    // Start video immediately; give BGM a short head-start then ensurePlaying.
-    if (_hasBgm) {
-      try {
-        await _syncBgmAsync(play: true, forceSeek: true)
-            .timeout(const Duration(milliseconds: 700));
-      } catch (_) {}
-      if (!mounted || !widget.isActive || widget.forcePaused) return;
-    }
-    unawaited(controller.play());
+    // Start VideoPlayer first so Android audio focus settles before BGM starts,
+    // and never play music while the video is still buffering/stalled.
+    await controller.play();
+    if (!mounted || !widget.isActive || widget.forcePaused) return;
     _startStallWatch();
     if (_hasBgm) {
-      ReelBgmPlaybackService.ensurePlaying(reelId: _bgmReelKey);
-      // Finish any remaining BGM seek/load without holding the video,
-      // forcing a position sync so late-buffered audio aligns with video.
+      if (controller.value.isBuffering || !controller.value.isPlaying) {
+        _bgmPausedForBuffering = true;
+        ReelBgmPlaybackService.killNow();
+        unawaited(ReelBgmPlaybackService.pause());
+        return;
+      }
+      _bgmPausedForBuffering = false;
       unawaited(_syncBgmAsync(play: true, forceSeek: true).then((_) {
         if (!mounted || !widget.isActive || widget.forcePaused) return;
+        final active = _activeController;
+        if (active == null ||
+            active.value.isBuffering ||
+            !active.value.isPlaying) {
+          return;
+        }
         ReelBgmPlaybackService.ensurePlaying(reelId: _bgmReelKey);
       }));
     }
@@ -2877,6 +2907,23 @@ class _ReelVideoPlayerState extends State<_ReelVideoPlayer>
     if (widget.isActive) {
       _publishSeekController(force: false);
       if (_stallWatchTimer == null) _startStallWatch();
+      if (controller.value.isBuffering) {
+        VideoCacheManager.cancelAllPrecachesExcept(widget.videoUrl);
+      }
+      if (_hasBgm && !widget.userPaused) {
+        final isVideoReady =
+            controller.value.isPlaying && !controller.value.isBuffering;
+        if (!isVideoReady) {
+          if (!_bgmPausedForBuffering) {
+            _bgmPausedForBuffering = true;
+            ReelBgmPlaybackService.killNow();
+            unawaited(ReelBgmPlaybackService.pause());
+          }
+        } else if (_bgmPausedForBuffering) {
+          _bgmPausedForBuffering = false;
+          _syncBgm(play: true, forceSeek: true);
+        }
+      }
     }
 
     final trimStart = widget.trimStart ?? 0.0;

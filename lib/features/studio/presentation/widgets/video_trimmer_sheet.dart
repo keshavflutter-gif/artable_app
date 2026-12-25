@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
 import 'package:artable_app/app/theme/app_colors.dart';
 import 'package:artable_app/core/widgets/gradient_button.dart';
+import 'package:artable_app/features/studio/data/services/studio_music_playback_service.dart';
 import 'package:artable_app/features/studio/presentation/bloc/studio_cubit.dart';
 
 class VideoTrimmerSheet extends StatefulWidget {
@@ -50,6 +51,8 @@ class _VideoTrimmerSheetState extends State<VideoTrimmerSheet> {
   late double _startSeconds;
   late double _endSeconds;
   bool _isPlaying = false;
+  Timer? _trimLoopTimer;
+  bool _isLoopSeeking = false;
 
   @override
   void initState() {
@@ -99,24 +102,94 @@ class _VideoTrimmerSheetState extends State<VideoTrimmerSheet> {
     return '$m:$s';
   }
 
+  void _startTrimLoopTimer() {
+    _trimLoopTimer?.cancel();
+    _trimLoopTimer = Timer.periodic(const Duration(milliseconds: 60), (_) {
+      if (!mounted || !_isPlaying) return;
+      final controller = widget.videoController;
+      if (controller == null || !controller.value.isInitialized) return;
+
+      final posMs = controller.value.position.inMilliseconds;
+      final startMs = (_startSeconds * 1000).round();
+      final endMs = (_endSeconds * 1000).round();
+
+      if (!_isLoopSeeking &&
+          (controller.value.isCompleted || posMs >= endMs - 60)) {
+        _isLoopSeeking = true;
+        final studio = context.read<StudioCubit>();
+        unawaited(() async {
+          try {
+            await controller.seekTo(Duration(milliseconds: startMs));
+            if (mounted && _isPlaying) {
+              await controller.play();
+              if (studio.selectedMusic != null || studio.selectedTrack != null) {
+                unawaited(
+                  StudioMusicPlaybackService.playForEditor(
+                    studio,
+                    startMs,
+                    forceSeek: true,
+                  ),
+                );
+              }
+            }
+          } catch (_) {} finally {
+            _isLoopSeeking = false;
+          }
+        }());
+        return;
+      }
+
+      if (!controller.value.isPlaying && !_isLoopSeeking) {
+        unawaited(controller.play());
+        StudioMusicPlaybackService.ensurePlaying();
+      }
+    });
+  }
+
   void _pausePreview() {
+    _trimLoopTimer?.cancel();
+    _trimLoopTimer = null;
     final controller = widget.videoController;
     if (controller != null && controller.value.isInitialized) {
       unawaited(controller.pause());
     }
+    StudioMusicPlaybackService.directPause();
+    unawaited(StudioMusicPlaybackService.pause());
     _isPlaying = false;
   }
 
-  void _togglePlayPause() {
+  Future<void> _togglePlayPause() async {
     final controller = widget.videoController;
     if (controller != null && controller.value.isInitialized) {
-      if (controller.value.isPlaying) {
-        controller.pause();
-        setState(() => _isPlaying = false);
+      if (_isPlaying || controller.value.isPlaying) {
+        _trimLoopTimer?.cancel();
+        _trimLoopTimer = null;
+        await controller.pause();
+        StudioMusicPlaybackService.directPause();
+        unawaited(StudioMusicPlaybackService.pause());
+        if (mounted) setState(() => _isPlaying = false);
       } else {
-        controller.seekTo(Duration(milliseconds: (_startSeconds * 1000).round()));
-        controller.play();
+        final studio = context.read<StudioCubit>();
+        final hasBgm =
+            studio.selectedMusic != null || studio.selectedTrack != null;
+        final startMs = (_startSeconds * 1000).round();
+        unawaited(
+          controller.setVolume(hasBgm ? studio.originalAudioVolume : 1.0),
+        );
+        await controller.seekTo(Duration(milliseconds: startMs));
+        if (!mounted) return;
+        if (hasBgm) {
+          await StudioMusicPlaybackService.playForEditor(
+            studio,
+            startMs,
+            forceSeek: true,
+          );
+          if (!mounted) return;
+        }
+        await controller.play();
+        if (!mounted) return;
         setState(() => _isPlaying = true);
+        _startTrimLoopTimer();
       }
     } else {
       setState(() => _isPlaying = !_isPlaying);
@@ -125,6 +198,7 @@ class _VideoTrimmerSheetState extends State<VideoTrimmerSheet> {
 
   @override
   void dispose() {
+    _trimLoopTimer?.cancel();
     _pausePreview();
     super.dispose();
   }

@@ -133,18 +133,12 @@ class AppImage extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFF3EBFF),
-        borderRadius: borderRadius,
-      ),
-      child: Center(
-        child: SizedBox(
-          width: (width != null && width! < 50) ? 14 : 20,
-          height: (width != null && width! < 50) ? 14 : 20,
-          child: const CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8B3DFF)),
-          ),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF3EBFF), Color(0xFFE9DCFF)],
         ),
+        borderRadius: borderRadius,
       ),
     );
   }
@@ -173,13 +167,13 @@ class AppImage extends StatelessWidget {
     // Safe helper: convert dimension to cache int, guarding against infinity/NaN
     int? _safeCacheInt(double? v) {
       if (v == null || !v.isFinite || v <= 0) return null;
-      return (v * 3).toInt();
+      return (v * 2).toInt();
     }
 
-    final int? memW = fullResolution ? null : (_safeCacheInt(width) ?? 1080);
+    final int? memW = fullResolution ? null : (_safeCacheInt(width) ?? 800);
     final int? memH = fullResolution
         ? null
-        : (_safeCacheInt(height) ?? _safeCacheInt(width) ?? 1920);
+        : (_safeCacheInt(height) ?? _safeCacheInt(width) ?? 800);
 
     // 1. If we already have a real valid image thumbnail URL (remote or local), load it directly
     if (hasValidThumbnail && (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://'))) {
@@ -188,11 +182,11 @@ class AppImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
-        filterQuality: FilterQuality.high,
+        filterQuality: FilterQuality.medium,
         memCacheWidth: memW,
         memCacheHeight: memH,
-        maxWidthDiskCache: fullResolution ? null : 1080,
-        maxHeightDiskCache: fullResolution ? null : 1920,
+        maxWidthDiskCache: fullResolution ? null : 800,
+        maxHeightDiskCache: fullResolution ? null : 800,
         fadeInDuration: const Duration(milliseconds: 150),
         fadeOutDuration: const Duration(milliseconds: 100),
         placeholder: (context, url) => _buildLoadingPlaceholder(),

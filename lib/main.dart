@@ -13,8 +13,9 @@ import 'app/app.dart';
 import 'data/datasources/music_api_service.dart';
 
 void main() async {
-  // 1. Ensure Flutter Engine binding is initialized before async startup tasks
+  // 1. Ensure Flutter Engine binding is initialized and preserve native splash immediately
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: binding);
   await LocalStorage.init();
 
   // Prevent any transient native video player platform / texture ID teardown race from crashing UI
@@ -37,19 +38,16 @@ void main() async {
     return originalErrorBuilder(details);
   };
 
-  // 2. Firebase only on the critical path — FCM/permissions after first frame
+  // 2. Firebase only on the critical path — bounded timeout so slow devices never hang
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
-    );
+    ).timeout(const Duration(seconds: 3));
   } catch (e) {
     debugPrint('Firebase initialization warning: $e');
   }
 
-  // 3. Preserve native splash screen until critical fonts are ready
-  FlutterNativeSplash.preserve(widgetsBinding: binding);
-
-  // 4. Disable Google Fonts runtime HTTP fetching to force bundled local asset usage
+  // 3. Disable Google Fonts runtime HTTP fetching to force bundled local asset usage
   GoogleFonts.config.allowRuntimeFetching = false;
 
   // 5. Preload only the faces used on splash / first paint

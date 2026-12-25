@@ -1547,6 +1547,8 @@ class StudioCubit extends Cubit<StudioState> {
     List<double>? trimStarts,
     List<double>? trimEnds,
   ]) {
+    // Clear cached crop sources so newly added/reordered clips aren't dropped on upload.
+    _videoCropSourcePaths = null;
     if (paths == null || paths.isEmpty) {
       emit(state.copyWith(
         clearMergedClipPaths: true,
@@ -1733,11 +1735,11 @@ class StudioCubit extends Cubit<StudioState> {
       return 'No video available to crop.';
     }
 
-    // Gallery import: keep original file bytes unless user applied Crop.
-    if (_isGalleryImport && !_userRequestedExportCrop) {
+    // Gallery import or multi-clip merge without explicit user crop:
+    // skip redundant pre-crop re-encode (mergeClipsToSingleMp4 normalizes to 720x1280).
+    if ((_isGalleryImport || sources.length > 1) && !_userRequestedExportCrop) {
       debugPrint(
-        'StudioCubit: skipping crop encode for gallery import '
-        '(upload original HD quality)',
+        'StudioCubit: skipping redundant crop encode before merge/upload',
       );
       return null;
     }

@@ -59,12 +59,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     });
   }
 
-  Future<void> _loadUserProfile() async {
+  Future<void> _loadUserProfile({bool showFullLoader = true}) async {
     if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    if (showFullLoader) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     final targetId = widget.userId?.trim();
     final authCubit = context.read<AuthCubit>();
@@ -76,7 +78,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           _user = userInfo;
           _following = userInfo?.isFollowing ?? false;
           _isLoading = false;
-          if (userInfo == null) {
+          if (userInfo == null && showFullLoader) {
             _errorMessage = 'User profile details could not be loaded.';
           }
         });
@@ -85,10 +87,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Failed to load profile details.';
+          if (showFullLoader) {
+            _errorMessage = 'Failed to load profile details.';
+          }
         });
       }
     }
+  }
+
+  Future<void> _onRefresh() async {
+    final homeCubit = context.read<HomeCubit>();
+    final trendingCubit = context.read<TrendingVideosCubit>();
+    await Future.wait([
+      _loadUserProfile(showFullLoader: false),
+      homeCubit.loadHomeDashboard(forceRefresh: true),
+      trendingCubit.loadTrendingVideos(forceRefresh: true),
+    ]);
   }
 
   Future<void> _handleFollowToggle(String profileId) async {
@@ -455,8 +469,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final challengesWon = u.challengesWon ?? 0;
 
     return AppScreen(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: widget.showBackButton ? 22 : 86),
+      child: RefreshIndicator(
+        color: AppColors.purple,
+        onRefresh: _onRefresh,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(bottom: widget.showBackButton ? 22 : 86),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1089,6 +1107,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

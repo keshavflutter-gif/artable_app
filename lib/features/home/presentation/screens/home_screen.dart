@@ -31,7 +31,6 @@ import 'package:artable_app/features/home/presentation/widgets/home_banner_ad.da
 import 'package:artable_app/features/home/presentation/widgets/home_native_ad.dart';
 import 'package:artable_app/features/referral/presentation/bloc/referral_cubit.dart';
 import 'package:artable_app/features/challenges/presentation/bloc/challenges_cubit.dart';
-import 'package:artable_app/features/wallet/presentation/bloc/wallet_cubit.dart';
 import 'package:artable_app/features/rewards/presentation/bloc/rewards_cubit.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -51,25 +50,18 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // Dashboard + dedicated trending API — home payload often omits reels,
-      // so first paint was empty until View All loaded TrendingVideosCubit.
-      context.read<HomeCubit>().loadHomeDashboard(forceRefresh: true);
+      // Load dashboard, trending, and active challenges (uses cached data if already loaded;
+      // pull-to-refresh uses forceRefresh: true).
+      context.read<HomeCubit>().loadHomeDashboard();
       unawaited(
-        context.read<TrendingVideosCubit>().loadTrendingVideos(forceRefresh: true),
+        context.read<TrendingVideosCubit>().loadTrendingVideos(),
       );
       unawaited(
-        context.read<ChallengesCubit>().loadTabChallenges('ACTIVE', forceRefresh: true),
+        context.read<ChallengesCubit>().loadTabChallenges('ACTIVE'),
       );
       // Apply invite code if user opened /invite/{code} while logged in.
       unawaited(
         context.read<ReferralCubit>().applyPendingReferralIfAny(),
-      );
-      // Pre-fetch wallet and rewards so balance is instantly ready before user opens them.
-      unawaited(
-        context.read<WalletCubit>().loadWalletInfo(),
-      );
-      unawaited(
-        context.read<RewardsCubit>().loadRewards(),
       );
     });
   }
@@ -117,8 +109,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final heroBannerSlides = context.select<HomeCubit, List<Map<String, dynamic>>>(
       (vm) => vm.heroBannerSlides,
     );
-    final challengesCubit = context.watch<ChallengesCubit>();
-    final apiActiveChallenges = challengesCubit.getChallengesForTab('ACTIVE');
+    final apiActiveChallenges =
+        context.select<ChallengesCubit, List<Map<String, dynamic>>>(
+      (vm) => vm.getChallengesForTab('ACTIVE'),
+    );
     final homeActiveChallenges = context.select<HomeCubit, List<Map<String, dynamic>>>(
       (vm) => vm.activeChallenges,
     );
@@ -1928,7 +1922,9 @@ class _DownloadBannerState extends State<_DownloadBanner> {
   @override
   void initState() {
     super.initState();
-    unawaited(_initAdVideo());
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) unawaited(_initAdVideo());
+    });
   }
 
   Future<void> _initAdVideo() async {

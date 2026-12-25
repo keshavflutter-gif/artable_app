@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:artable_app/core/utils/reel_helpers.dart';
 import 'package:artable_app/core/utils/video_cache_manager.dart';
+import 'package:artable_app/data/datasources/music_api_service.dart';
+import 'package:artable_app/features/reels/data/services/reel_bgm_playback_service.dart';
 import 'package:artable_app/features/trending/data/models/trending_videos_response.dart';
 import 'package:artable_app/features/trending/data/repositories/videos_repository.dart';
 import 'package:artable_app/features/auth/presentation/bloc/auth_cubit.dart';
@@ -161,11 +164,13 @@ class TrendingVideosCubit extends Cubit<TrendingVideosState> {
         clearHero: res.data?.hero == null,
       ));
 
-      // Precache only the hero — full-file downloads of 5 videos starve Home images.
-      final heroUrl = res.data?.hero?.playableVideoUrl;
-      if (heroUrl != null && heroUrl.isNotEmpty) {
-        VideoCacheManager.precacheBatch([heroUrl], maxCount: 1, parallelism: 1);
-      }
+      // Let Home images paint first, then sequentially cache up to 6 trending videos + BGM.
+      MusicApiService.prefetchTracks();
+      final itemsToWarm = <TrendingVideoItem>[
+        if (res.data?.hero != null) res.data!.hero!,
+        ...(res.data?.gridVideos ?? const <TrendingVideoItem>[]),
+      ];
+      unawaited(_prewarmTopTrending(itemsToWarm));
     } catch (e) {
       final message = e.toString().replaceAll('Exception:', '').trim();
       emit(state.copyWith(
@@ -177,6 +182,37 @@ class TrendingVideosCubit extends Cubit<TrendingVideosState> {
       ));
     }
     _drainPendingRefresh();
+  }
+
+  Future<void> _prewarmTopTrending(List<TrendingVideoItem> items) async {
+    if (items.isEmpty) return;
+    await Future<void>.delayed(const Duration(milliseconds: 3000));
+    if (isClosed) return;
+
+    final videoUrls = <String>[];
+    for (final item in items.take(6)) {
+      final vUrl = item.playableVideoUrl.trim();
+      if (vUrl.isNotEmpty && !videoUrls.contains(vUrl)) {
+        videoUrls.add(vUrl);
+      }
+      final mMeta = ReelHelpers.resolveMusic(
+        musicUrl: item.musicUrl,
+        musicName: item.musicName,
+        description: item.description,
+        videoId: item.id,
+        resolveAudioUrl: (name) => MusicApiService.resolveByName(name)?.audioUrl,
+      );
+      if (mMeta != null && mMeta.url.isNotEmpty) {
+        unawaited(ReelBgmPlaybackService.precacheAudioUrl(mMeta.url));
+      }
+    }
+    if (videoUrls.isNotEmpty) {
+      VideoCacheManager.precacheBatch(
+        videoUrls,
+        maxCount: 6,
+        parallelism: 1,
+      );
+    }
   }
 
   void _drainPendingRefresh() {

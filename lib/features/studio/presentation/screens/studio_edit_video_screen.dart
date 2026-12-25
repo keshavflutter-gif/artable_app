@@ -985,10 +985,13 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
     if (!mounted) return;
     await _applyAudioVolumes();
     final clips = _clipNotifier.clips;
+    _activePlayingIndex = 0;
+    _setPosition(0);
     if (clips.isNotEmpty) {
-      final idx = _activePlayingIndex.clamp(0, clips.length - 1);
-      await _seekClipToTrimStart(idx);
+      await _seekClipToTrimStart(0);
     }
+    if (!mounted) return;
+    await StudioMusicPlaybackService.seekForVideoPosition(studio, 0);
     if (mounted) setState(() => _playing = false);
   }
 
@@ -1027,9 +1030,6 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
     }
 
     final studio = context.read<StudioCubit>();
-    try {
-      await controller.seekTo(clip.trimStart);
-    } catch (_) {}
     if (!mounted || epoch != _playEpoch) {
       unawaited(controller.pause());
       _playing = false;
@@ -1524,6 +1524,8 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
   Future<void> _importDraftToTimeline(Map<String, dynamic> draft) async {
     if (!mounted) return;
+    setState(() => _isImportingClip = true);
+    try {
 
     List<String> rawPaths = [];
     List<String> rawThumbs = [];
@@ -1682,9 +1684,15 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
     if (added.isEmpty) return;
 
+    // Keep the original recorded video selected & active as Clip 1 (index 0);
+    // newly imported draft clips stay appended after it (Clip 2+).
+    _clipNotifier.selectClip(0);
+    _activePlayingIndex = 0;
+    _setPosition(0);
     _syncClipsToStudioCubit();
     if (mounted) setState(() {});
-    unawaited(_loadRemainingClips(added, generation: _initGeneration));
+    unawaited(_seekClipToTrimStart(0));
+    await _loadRemainingClips(added, generation: _initGeneration);
     for (final clip in added) {
       unawaited(VideoThumbnailGenerator.extractFilmstripFrames(
         clip.filePath,
@@ -1711,6 +1719,11 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
         behavior: SnackBarBehavior.floating,
           ),
         );
+    } finally {
+      if (mounted) {
+        setState(() => _isImportingClip = false);
+      }
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1789,6 +1802,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
     }
+    final wasPlaying = _playing;
     await _pauseAllPlayback();
     if (!mounted) return;
 
@@ -1809,6 +1823,9 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
             if (mounted) setState(() {});
           },
         );
+        if (wasPlaying && mounted && !_playing) {
+          unawaited(_togglePlay());
+        }
         break;
 
       case 'trim':
@@ -1846,7 +1863,22 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
             );
             _syncClipsToStudioCubit();
             await _seekClipToTrimStart(idx);
+            if (!mounted) return;
+            if (idx == 0) _setPosition(0);
             setState(() {});
+          }
+        }
+        if (mounted) {
+          final studioCubit = context.read<StudioCubit>();
+          await _applyAudioVolumes();
+          if (!mounted) return;
+          await StudioMusicPlaybackService.seekForVideoPosition(
+            studioCubit,
+            _globalPositionMs,
+          );
+          if (!mounted) return;
+          if (wasPlaying && !_playing) {
+            unawaited(_togglePlay());
           }
         }
         break;
@@ -2201,7 +2233,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
             _buildBottomBar(),
           ],
               ),
-              if (_openingMusic)
+              if (_openingMusic || _isImportingClip)
                 Positioned.fill(
                   child: Container(
                     color: Colors.black54,

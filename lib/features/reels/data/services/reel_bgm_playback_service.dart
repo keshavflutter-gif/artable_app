@@ -51,7 +51,7 @@ class ReelBgmPlaybackService {
   static String _cacheKey(String url) =>
       md5.convert(utf8.encode(url.trim())).toString();
 
-  static Future<File?> _getCachedAudioFile(String url) async {
+  static Future<File?> getCachedAudioFile(String url) async {
     final resolved = MediaUrlUtils.resolve(url).trim();
     if (resolved.isEmpty) return null;
     if (!resolved.startsWith('http://') && !resolved.startsWith('https://')) {
@@ -82,9 +82,9 @@ class ReelBgmPlaybackService {
     }
     final resolved = MediaUrlUtils.resolve(rawUrl).trim();
     if (!resolved.startsWith('http://') && !resolved.startsWith('https://')) {
-      return _getCachedAudioFile(resolved);
+      return getCachedAudioFile(resolved);
     }
-    final existing = await _getCachedAudioFile(resolved);
+    final existing = await getCachedAudioFile(resolved);
     if (existing != null) return existing;
 
     final inflight = _audioCacheInFlight[resolved];
@@ -341,7 +341,7 @@ class ReelBgmPlaybackService {
     } catch (_) {}
     final safeStart = startMs < 0 ? 0 : startMs;
     final resolvedUrl = MediaUrlUtils.resolve(url).trim();
-    final cachedFile = await _getCachedAudioFile(resolvedUrl);
+    final cachedFile = await getCachedAudioFile(resolvedUrl);
     if (cachedFile != null) {
       await player.setFilePath(cachedFile.path);
     } else {
