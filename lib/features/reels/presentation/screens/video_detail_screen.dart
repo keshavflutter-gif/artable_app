@@ -721,6 +721,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
           'talentScoreLabel',
           'ratingCount',
           'ratings',
+          'allowRating',
+          'allowComments',
+          'allowShares',
         ]) {
           if (apiMap.containsKey(key)) {
             uiMap[key] = apiMap[key];
@@ -982,7 +985,9 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
                     const SizedBox(height: 16),
 
                     // 6. Rate This Talent Button (Vivid Gradient)
-                    _buildRateButton(reel),
+                    if (TrendingVideoItem.parseAllowFlag(
+                        reel['allowRating'] ?? reel['allow_rating']))
+                      _buildRateButton(reel),
                   ],
 
                   const SizedBox(height: 10),
@@ -1566,6 +1571,13 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
       currentVideo['savesLabel'],
     );
 
+    final allowComments = TrendingVideoItem.parseAllowFlag(
+      currentVideo['allowComments'] ?? currentVideo['allow_comments'],
+    );
+    final allowShares = TrendingVideoItem.parseAllowFlag(
+      currentVideo['allowShares'] ?? currentVideo['allow_shares'],
+    );
+
     return Row(
       children: [
         _buildStatItem(
@@ -1581,15 +1593,17 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
           label: 'Likes',
           onTap: () => context.read<ReelsCubit>().toggleLike(reelId, fallbackVideo: reel),
         ),
-        const SizedBox(width: 5),
-        _buildStatItem(
-          icon: Icons.chat_bubble_outline,
-          value: comments,
-          label: 'Comments',
-          onTap: () => unawaited(
-                _pushWhileCovered('${AppRoutes.comments}?id=$reelId'),
-              ),
-        ),
+        if (allowComments) ...[
+          const SizedBox(width: 5),
+          _buildStatItem(
+            icon: Icons.chat_bubble_outline,
+            value: comments,
+            label: 'Comments',
+            onTap: () => unawaited(
+                  _pushWhileCovered('${AppRoutes.comments}?id=$reelId'),
+                ),
+          ),
+        ],
         const SizedBox(width: 5),
         _buildStatItem(
           icon: isSaved ? Icons.bookmark : Icons.bookmark_border,
@@ -1598,34 +1612,36 @@ class _VideoDetailScreenState extends State<VideoDetailScreen> {
           label: 'Saves',
           onTap: () => context.read<ReelsCubit>().toggleBookmark(reelId),
         ),
-        const SizedBox(width: 5),
-        _buildStatItem(
-          icon: Icons.share_outlined,
-          value: shares,
-          label: 'Shares',
-          onTap: () {
-            final vUrl = _reel['videoUrl']?.toString() ?? _reel['video_url']?.toString() ?? '';
-            unawaited(VideoShareHelper.precacheVideo(vUrl, videoId: reelId));
-            final shareMusic = _resolveReelMusic(_reel);
-            unawaited(_pushWhileCovered(
-              '${AppRoutes.shareReport}?id=$reelId',
-              extra: {
-                'reelId': reelId,
-                'videoUrl': vUrl,
-                'title': _reel['title']?.toString(),
-                'caption': ReelHelpers.cleanDescription(
-                  (_reel['caption'] ?? _reel['description'])?.toString(),
-                ),
-                'description':
-                    (_reel['description'] ?? _reel['caption'])?.toString(),
-                'musicUrl': shareMusic?.url,
-                'musicName': shareMusic?.name,
-                'musicStartSeconds': shareMusic?.startSeconds,
-                'musicCropDuration': shareMusic?.durationSeconds,
-              },
-            ));
-          },
-        ),
+        if (allowShares) ...[
+          const SizedBox(width: 5),
+          _buildStatItem(
+            icon: Icons.share_outlined,
+            value: shares,
+            label: 'Shares',
+            onTap: () {
+              final vUrl = _reel['videoUrl']?.toString() ?? _reel['video_url']?.toString() ?? '';
+              unawaited(VideoShareHelper.precacheVideo(vUrl, videoId: reelId));
+              final shareMusic = _resolveReelMusic(_reel);
+              unawaited(_pushWhileCovered(
+                '${AppRoutes.shareReport}?id=$reelId',
+                extra: {
+                  'reelId': reelId,
+                  'videoUrl': vUrl,
+                  'title': _reel['title']?.toString(),
+                  'caption': ReelHelpers.cleanDescription(
+                    (_reel['caption'] ?? _reel['description'])?.toString(),
+                  ),
+                  'description':
+                      (_reel['description'] ?? _reel['caption'])?.toString(),
+                  'musicUrl': shareMusic?.url,
+                  'musicName': shareMusic?.name,
+                  'musicStartSeconds': shareMusic?.startSeconds,
+                  'musicCropDuration': shareMusic?.durationSeconds,
+                },
+              ));
+            },
+          ),
+        ],
       ],
     );
   }

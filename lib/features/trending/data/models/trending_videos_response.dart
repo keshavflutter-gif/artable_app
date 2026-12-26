@@ -242,6 +242,9 @@ class TrendingVideoItem {
     this.isSaved = false,
     this.myRating,
     this.isRated = false,
+    this.allowRating = true,
+    this.allowComments = true,
+    this.allowShares = true,
     this.hashtags = const [],
     this.mergedClipPaths,
     this.filterId,
@@ -305,6 +308,9 @@ class TrendingVideoItem {
   final bool isSaved;
   final double? myRating;
   final bool isRated;
+  final bool allowRating;
+  final bool allowComments;
+  final bool allowShares;
   final List<String> hashtags;
   final String? filterId;
   final bool beautyOn;
@@ -775,7 +781,21 @@ class TrendingVideoItem {
       'draft': isDraft,
       'canView': canView || isVideoLive,
       'canShare': canShare,
+      'allowRating': allowRating,
+      'allowComments': allowComments,
+      'allowShares': allowShares,
     };
+  }
+
+  /// Parses privacy allow flags (`allowRating`, `allowComments`, `allowShares`).
+  /// Defaults to `true` when omitted or null.
+  static bool parseAllowFlag(dynamic raw) {
+    if (raw == null) return true;
+    if (raw is bool) return raw;
+    if (raw is num) return raw != 0;
+    final str = raw.toString().trim().toLowerCase();
+    if (str == 'false' || str == '0' || str == 'no') return false;
+    return true;
   }
 
   static bool _extractIsLiked(Map<String, dynamic> json) {
@@ -1204,6 +1224,9 @@ class TrendingVideoItem {
                   ) ??
                   0.0) >
               0),
+      allowRating: parseAllowFlag(json['allowRating'] ?? json['allow_rating']),
+      allowComments: parseAllowFlag(json['allowComments'] ?? json['allow_comments']),
+      allowShares: parseAllowFlag(json['allowShares'] ?? json['allow_shares']),
       mergedClipPaths: effectiveMergedClips,
       filterId: filterMeta?.filterId,
       beautyOn: filterMeta?.beautyOn ?? false,

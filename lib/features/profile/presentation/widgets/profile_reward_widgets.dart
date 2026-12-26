@@ -186,12 +186,14 @@ class ProfileStatsGrid extends StatelessWidget {
     required this.likes,
     required this.talentScore,
     required this.challengesWon,
+    this.showTalentScore = true,
   });
 
   final dynamic videos;
   final dynamic likes;
   final dynamic talentScore;
   final dynamic challengesWon;
+  final bool showTalentScore;
 
   @override
   Widget build(BuildContext context) {
@@ -200,8 +202,10 @@ class ProfileStatsGrid extends StatelessWidget {
         _StatCard(value: '$videos', label: 'VIDEOS'),
         const SizedBox(width: 6),
         _StatCard(value: '$likes', label: 'LIKES'),
-        const SizedBox(width: 6),
-        _StatCard(value: '$talentScore', label: 'TALENT SCORE'),
+        if (showTalentScore) ...[
+          const SizedBox(width: 6),
+          _StatCard(value: '$talentScore', label: 'TALENT SCORE'),
+        ],
         const SizedBox(width: 6),
         _StatCard(value: '$challengesWon', label: 'WON'),
       ],

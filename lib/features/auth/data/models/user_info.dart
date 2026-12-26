@@ -24,6 +24,8 @@ class UserInfo {
     this.isVerified,
     this.isPrime,
     this.isFollowing = false,
+    this.showTalentScore = true,
+    this.showRewardEarnings = true,
     this.rawJson,
     this.totalLikes = 0,
     this.totalViews = 0,
@@ -60,6 +62,8 @@ class UserInfo {
   final bool? isVerified;
   final bool? isPrime;
   final bool isFollowing;
+  final bool showTalentScore;
+  final bool showRewardEarnings;
   final Map<String, dynamic>? rawJson;
   final int totalLikes;
   final int totalViews;
@@ -168,6 +172,22 @@ class UserInfo {
       isVerified: _parseBool(json['isVerified'] ?? json['is_verified']),
       isPrime: _parseBool(json['isPrime'] ?? json['is_prime']),
       isFollowing: _parseBool(json['isFollowing'] ?? json['is_following'] ?? json['following']),
+      showTalentScore: _parseAllowBool(
+        json['showTalentScore'] ??
+            json['show_talent_score'] ??
+            (json['privacy'] is Map ? (json['privacy'] as Map)['showTalentScore'] : null) ??
+            (json['privacySettings'] is Map
+                ? (json['privacySettings'] as Map)['showTalentScore']
+                : null),
+      ),
+      showRewardEarnings: _parseAllowBool(
+        json['showRewardEarnings'] ??
+            json['show_reward_earnings'] ??
+            (json['privacy'] is Map ? (json['privacy'] as Map)['showRewardEarnings'] : null) ??
+            (json['privacySettings'] is Map
+                ? (json['privacySettings'] as Map)['showRewardEarnings']
+                : null),
+      ),
       totalLikes: _parseInt(json['totalLikes'] ?? json['total_likes']) ?? 0,
       totalViews: _parseInt(json['totalViews'] ?? json['total_views']) ?? 0,
       totalVideos: _parseInt(json['totalVideos'] ?? json['total_videos']) ?? 0,
@@ -188,6 +208,14 @@ class UserInfo {
     if (val == true || val == 1) return true;
     final str = val.toString().trim().toLowerCase();
     return str == 'true' || str == '1';
+  }
+
+  static bool _parseAllowBool(dynamic val) {
+    if (val == null) return true;
+    if (val is bool) return val;
+    if (val is num) return val != 0;
+    final str = val.toString().trim().toLowerCase();
+    return str != 'false' && str != '0' && str != 'no';
   }
 
   factory UserInfo.fromApiResponse(Map<String, dynamic> json) {

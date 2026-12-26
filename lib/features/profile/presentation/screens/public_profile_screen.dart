@@ -443,10 +443,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       }
     }
 
+    final showTalentScore = isSelf || u.showTalentScore;
     // Prefer API sum (backend: talentScore = Σ video scores). Fallback: client sum.
     final apiTalent = double.tryParse((u.talentScore ?? '').trim()) ?? 0;
     String talentScore;
-    if (apiTalent > 0) {
+    if (!showTalentScore) {
+      talentScore = '0.0';
+    } else if (apiTalent > 0) {
       talentScore = apiTalent.toStringAsFixed(1);
     } else if (displayReels.isNotEmpty) {
       double totalScore = 0.0;
@@ -600,6 +603,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     likes: totalLikes,
                     talentScore: talentScore,
                     challengesWon: challengesWon,
+                    showTalentScore: showTalentScore,
                   ),
 
                   const SizedBox(height: 8),
@@ -736,7 +740,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                               ),
 
                               // Top Right Talent Score Rating Badge
-                              Positioned(
+                              if (showTalentScore)
+                                Positioned(
                                 top: 10,
                                 right: 10,
                                 child: Container(

@@ -434,7 +434,7 @@ class _FeaturedHeroCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (rating.isNotEmpty) ...[
+                    if (hero.allowRating && rating.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       // Rating Pill (hidden when score is missing / 0.0)
                       Container(
@@ -509,21 +509,23 @@ class _FeaturedHeroCard extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          color: Colors.white,
-                          size: 11.5,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          _liveEngagementLabel(context, hero, kind: 'comments'),
-                          style: const TextStyle(
+                        if (hero.allowComments) ...[
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.chat_bubble_outline_rounded,
                             color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            size: 11.5,
                           ),
-                        ),
+                          const SizedBox(width: 3),
+                          Text(
+                            _liveEngagementLabel(context, hero, kind: 'comments'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 5),
@@ -711,7 +713,7 @@ class _TrendingVideoItemCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (video.displayRating.isNotEmpty) ...[
+                    if (video.allowRating && video.displayRating.isNotEmpty) ...[
                       const SizedBox(height: 5),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -797,25 +799,27 @@ class _TrendingVideoItemCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          color: Colors.white,
-                          size: 10,
-                        ),
-                        const SizedBox(width: 2),
-                        Flexible(
-                          child: Text(
-                            _liveEngagementLabel(context, video, kind: 'comments'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
+                        if (video.allowComments) ...[
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            color: Colors.white,
+                            size: 10,
+                          ),
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              _liveEngagementLabel(context, video, kind: 'comments'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),

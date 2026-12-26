@@ -1324,34 +1324,40 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
                                 .read<ReelsCubit>()
                                 .toggleLike(reelId, fallbackVideo: reel),
                           ),
-                          const SizedBox(height: 14),
-                          _ActionBtn(
-                            icon: Icons.chat_bubble_outline,
-                            count: commentsText,
-                            onTap: () => unawaited(
-                                  _pushWhileCovered(
-                                    '${AppRoutes.comments}?id=$reelId',
+                          if (TrendingVideoItem.parseAllowFlag(
+                              reel['allowComments'] ?? reel['allow_comments'])) ...[
+                            const SizedBox(height: 14),
+                            _ActionBtn(
+                              icon: Icons.chat_bubble_outline,
+                              count: commentsText,
+                              onTap: () => unawaited(
+                                    _pushWhileCovered(
+                                      '${AppRoutes.comments}?id=$reelId',
+                                    ),
                                   ),
-                                ),
-                          ),
-                          const SizedBox(height: 14),
-                          Builder(
-                            builder: (context) {
-                              final myRating = reelsProvider.getUserRating(reelId) ??
-                                  double.tryParse(
-                                    reel['userRating']?.toString() ?? '',
-                                  );
-                              final isRated = (myRating != null && myRating > 0) ||
-                                  reel['isRated'] == true;
-                              return _ActionBtn(
-                                icon: Icons.star,
-                                count: isRated ? 'Rated' : 'Rate',
-                                rateStyle: !isRated,
-                                muted: isRated,
-                                onTap: () => _openRating(reelId, reel),
-                              );
-                            },
-                          ),
+                            ),
+                          ],
+                          if (TrendingVideoItem.parseAllowFlag(
+                              reel['allowRating'] ?? reel['allow_rating'])) ...[
+                            const SizedBox(height: 14),
+                            Builder(
+                              builder: (context) {
+                                final myRating = reelsProvider.getUserRating(reelId) ??
+                                    double.tryParse(
+                                      reel['userRating']?.toString() ?? '',
+                                    );
+                                final isRated = (myRating != null && myRating > 0) ||
+                                    reel['isRated'] == true;
+                                return _ActionBtn(
+                                  icon: Icons.star,
+                                  count: isRated ? 'Rated' : 'Rate',
+                                  rateStyle: !isRated,
+                                  muted: isRated,
+                                  onTap: () => _openRating(reelId, reel),
+                                );
+                              },
+                            ),
+                          ],
                           const SizedBox(height: 14),
                         ],
                         _ActionBtn(
@@ -1360,7 +1366,9 @@ class _ReelsFeedScreenState extends State<ReelsFeedScreen>
                           active: _playbackSpeed != 1.0,
                           onTap: _openSpeedBottomSheet,
                         ),
-                        if (!ReelHelpers.isUnderReview(reel)) ...[
+                        if (!ReelHelpers.isUnderReview(reel) &&
+                            TrendingVideoItem.parseAllowFlag(
+                                reel['allowShares'] ?? reel['allow_shares'])) ...[
                           const SizedBox(height: 14),
                           _ActionBtn(
                             icon: Icons.share_outlined,
