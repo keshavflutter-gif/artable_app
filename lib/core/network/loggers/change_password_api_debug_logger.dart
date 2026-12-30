@@ -75,6 +75,7 @@ class ChangePasswordApiDebugLogger {
   }
 
   static bool _isSensitiveKey(String key) {
-    return _sensitiveKeys.contains(key.toLowerCase());
+    final normalized = key.toLowerCase().replaceAll(RegExp(r'[-_\s]'), '');
+    return _sensitiveKeys.contains(normalized) || normalized.contains('token');
   }
 }

@@ -121,11 +121,6 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
       final detail = challengesCubit.getChallengeDetail(_challengeId);
       if (Validators.isRealDatabaseId(detail?.category?.id)) {
         _categoryId = detail!.category!.id;
-      } else if (challengesCubit.categoriesResponse?.data.isNotEmpty == true) {
-        final activeCats = challengesCubit.categoriesResponse!.data
-            .where((c) => c.isActive && c.liveChallenges > 0)
-            .toList();
-        _categoryId = activeCats.isNotEmpty ? activeCats.first.id : '';
       } else {
         _categoryId = '';
       }
@@ -1073,15 +1068,6 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
       if (!mounted) return;
     }
 
-    if (!Validators.isRealDatabaseId(_categoryId)) {
-      final cats = (cubit.categoriesResponse?.data ?? [])
-          .where((c) => c.isActive && c.liveChallenges > 0)
-          .toList();
-      if (cats.isNotEmpty) {
-        setState(() => _categoryId = cats.first.id);
-      }
-    }
-
     if (Validators.isRealDatabaseId(_categoryId)) {
       await _loadChallengesForCategory(_categoryId);
     }
@@ -1144,28 +1130,40 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
         .toList();
   }
 
-  bool get _canSubmit =>
-      _titleController.text.trim().isNotEmpty && _confirmed;
+  void _showValidationError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.deepOrange,
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
 
   Future<void> _handleSubmitEntry(String? selectedCategoryValue) async {
     if (_titleController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please give your entry a title'),
-          duration: Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _showValidationError('Please enter a title for your entry.');
+      return;
+    }
+    if (_descriptionController.text.trim().isEmpty) {
+      _showValidationError('Please enter a description for your entry.');
+      return;
+    }
+    final hasCategory = Validators.isRealDatabaseId(selectedCategoryValue) ||
+        Validators.isRealDatabaseId(_categoryId);
+    if (!hasCategory) {
+      _showValidationError('Please select a category.');
+      return;
+    }
+    if (_hashtagsController.text.trim().isEmpty && _hashtagChips.isEmpty) {
+      _showValidationError('Please enter at least one hashtag.');
       return;
     }
     if (!_confirmed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please check the confirmation box to submit your entry'),
-          duration: Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _showValidationError('Please check the confirmation box to submit your entry.');
       return;
     }
 
@@ -1367,7 +1365,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
     final selectedCategoryValue =
         categoryItems.any((item) => item.value == _categoryId)
             ? _categoryId
-            : (categoryItems.isNotEmpty ? categoryItems.first.value : null);
+            : null;
 
     final selectedChallengeValue =
         challengeItems.any((item) => item.value == _challengeId)
@@ -1394,6 +1392,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                       onTogglePlayPause: _togglePlayPause,
                       duration: duration,
                       isFrontCamera: isFrontCamera,
+                      showCameraBadge: !studio.isGalleryImport,
                       filterId: _activeClipFilterId(studio),
                       beautyOn: studio.recordingBeautyOn,
                       beautyIntensity: studio.recordingBeautyIntensity,
@@ -1493,7 +1492,7 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           value: selectedCategoryValue,
                           isExpanded: true,
                           hint: Text(
-                            'Select category',
+                            'Select Category',
                             style: AppTextStyles.body.copyWith(
                               fontSize: 14,
                               color: AppColors.textFaint,
@@ -1577,9 +1576,10 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                           value: selectedChallengeValue,
                           isExpanded: true,
                                 hint: Text(
-                                  challengeItems.isEmpty
+                                  Validators.isRealDatabaseId(_categoryId) &&
+                                          challengeItems.isEmpty
                                       ? 'No challenges for this category'
-                                      : 'Select challenge',
+                                      : 'Select Challenge',
                                   style: AppTextStyles.body.copyWith(
                                     fontSize: 14,
                                     color: AppColors.textFaint,
@@ -1687,12 +1687,9 @@ class _StudioDetailsScreenState extends State<StudioDetailsScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Opacity(
-                            opacity: _canSubmit ? 1.0 : 0.65,
-                            child: GradientButton(
-                              label: 'Submit Entry',
-                              onPressed: () => _handleSubmitEntry(selectedCategoryValue),
-                            ),
+                          child: GradientButton(
+                            label: 'Submit Entry',
+                            onPressed: () => _handleSubmitEntry(selectedCategoryValue),
                           ),
                         ),
                       ],

@@ -559,6 +559,7 @@ class _StudioPreviewScreenState extends State<StudioPreviewScreen> {
                       onTogglePlayPause: _togglePlayPause,
                       duration: duration,
                       isFrontCamera: isFrontCamera,
+                      showCameraBadge: !studio.isGalleryImport,
                       filterId: studio.recordingFilter,
                       beautyOn: studio.recordingBeautyOn,
                       beautyIntensity: studio.recordingBeautyIntensity,

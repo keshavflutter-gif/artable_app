@@ -1177,7 +1177,7 @@ class AuthCubit extends Cubit<AuthState> {
     ));
 
     try {
-      debugPrint('=== RESET TOKEN: $activeToken ===');
+      debugPrint('=== RESET TOKEN: ***MASKED*** ===');
 
       final request = TokenVerifyRequest(token: activeToken);
       final response = await _authRepository.verifyResetToken(request);
@@ -1185,7 +1185,7 @@ class AuthCubit extends Cubit<AuthState> {
       debugPrint('=== TOKEN VERIFY RESPONSE SUCCESS ===');
       debugPrint('Success: ${response.success}');
       debugPrint('Message: ${response.message}');
-      debugPrint('Reset Token: $activeToken');
+      debugPrint('Reset Token: ***MASKED***');
 
       emit(state.copyWith(
         isVerifyingResetToken: false,
@@ -1198,7 +1198,7 @@ class AuthCubit extends Cubit<AuthState> {
       debugPrint('=== TOKEN VERIFY API EXCEPTION ===');
       debugPrint('Status Code: ${e.statusCode}');
       debugPrint('Message: ${e.message}');
-      debugPrint('Reset Token: $activeToken');
+      debugPrint('Reset Token: ***MASKED***');
 
       emit(state.copyWith(
         isVerifyingResetToken: false,
@@ -1208,7 +1208,7 @@ class AuthCubit extends Cubit<AuthState> {
       return null;
     } catch (e) {
       debugPrint('=== TOKEN VERIFY ERROR ===: $e');
-      debugPrint('Reset Token: $activeToken');
+      debugPrint('Reset Token: ***MASKED***');
 
       emit(state.copyWith(
         isVerifyingResetToken: false,
@@ -1231,7 +1231,7 @@ class AuthCubit extends Cubit<AuthState> {
           : (state.activeResetToken ?? '');
 
       debugPrint('=== RESET PASSWORD API REQUEST ===');
-      debugPrint('Reset Token: $effectiveToken');
+      debugPrint('Reset Token: ***MASKED***');
 
       final request = ResetPasswordRequest(
         token: effectiveToken,
@@ -1243,7 +1243,7 @@ class AuthCubit extends Cubit<AuthState> {
       debugPrint('=== RESET PASSWORD API SUCCESS ===');
       debugPrint('Success: ${response.success}');
       debugPrint('Message: ${response.message}');
-      debugPrint('Reset Token: $effectiveToken');
+      debugPrint('Reset Token: ***MASKED***');
 
       emit(state.copyWith(isResettingPassword: false));
       return response;

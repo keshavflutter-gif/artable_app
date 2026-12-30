@@ -74,7 +74,7 @@ class NotificationService {
 
       // 6. Listen for Token Refreshes
       _fcm.onTokenRefresh.listen((newToken) async {
-        debugPrint('=== FCM Token Refreshed ===: $newToken');
+        debugPrint('=== FCM Token Refreshed ===: ***MASKED***');
         _currentToken = newToken;
         if (onTokenRefreshCallback != null) {
           await onTokenRefreshCallback!(newToken);
@@ -152,7 +152,7 @@ class NotificationService {
       _currentToken = token;
       debugPrint('====================================================');
       debugPrint('=== CURRENT FCM TOKEN ===');
-      debugPrint('$token');
+      debugPrint(token != null && token.isNotEmpty ? '***MASKED***' : 'null');
       debugPrint('====================================================');
       return token;
     } catch (e) {

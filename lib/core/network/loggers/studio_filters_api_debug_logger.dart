@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'api_log_sanitizer.dart';
 
 class StudioFiltersApiDebugLogger {
   StudioFiltersApiDebugLogger._();
@@ -14,18 +15,17 @@ class StudioFiltersApiDebugLogger {
     debugPrint('Method: $method');
     debugPrint('URL: $url');
     if (headers != null && headers.isNotEmpty) {
-      final maskedHeaders = Map<String, String>.from(headers);
-      if (maskedHeaders.containsKey('Authorization')) {
-        maskedHeaders['Authorization'] = '***MASKED***';
-      }
-      debugPrint('Headers: $maskedHeaders');
+      debugPrint('Headers: ${ApiLogSanitizer.maskHeaders(headers)}');
     }
     if (body != null && body.isNotEmpty) {
       debugPrint('Body:');
       try {
-        debugPrint(const JsonEncoder.withIndent('  ').convert(body));
+        debugPrint(
+          const JsonEncoder.withIndent('  ')
+              .convert(ApiLogSanitizer.maskMap(body)),
+        );
       } catch (_) {
-        debugPrint(body.toString());
+        debugPrint(ApiLogSanitizer.maskMap(body).toString());
       }
     }
   }

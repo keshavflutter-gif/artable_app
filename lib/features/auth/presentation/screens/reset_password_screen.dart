@@ -122,7 +122,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       );
       return;
     }
-    debugPrint('=== SUBMITTING RESET PASSWORD WITH TOKEN: $token ===');
+    debugPrint('=== SUBMITTING RESET PASSWORD WITH TOKEN: ***MASKED*** ===');
 
     final response = await auth.resetPassword(
       token: token,

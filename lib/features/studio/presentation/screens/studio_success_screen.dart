@@ -154,7 +154,7 @@ class _StudioSuccessScreenState extends State<StudioSuccessScreen> {
                 SecondaryOutlineButton(
                   label: 'Join More Challenges',
                   height: 50,
-                  onPressed: () => context.push(AppRoutes.categories),
+                  onPressed: () => context.go('${AppRoutes.challenges}?tab=active'),
                 ),
                 const SizedBox(height: 12),
                 SecondaryOutlineButton(

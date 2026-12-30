@@ -130,9 +130,14 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
         children: [
           const AppBackHeader(title: 'Withdraw Funds'),
           Expanded(
-            child: SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: AppContent(
+            child: RefreshIndicator(
+              onRefresh: () => context
+                  .read<WalletCubit>()
+                  .loadWalletInfo(forceRefresh: true),
+              color: const Color(0xFF8B3DFF),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: AppContent(
                 noBottomPad: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,6 +550,7 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         ],

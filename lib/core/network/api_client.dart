@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:artable_app/features/auth/data/models/login_response.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
+import 'loggers/api_log_sanitizer.dart';
 import 'api_session_callbacks.dart';
 import 'network_utils.dart';
 import 'loggers/achievements_api_debug_logger.dart';
@@ -473,7 +474,7 @@ class ApiClient {
 
     debugPrint('=== GENERATE SESSION (TOKEN REFRESH) REQUEST ===');
     debugPrint('URL: $uri');
-    debugPrint('Headers: $refreshHeaders');
+    debugPrint('Headers: ${ApiLogSanitizer.maskHeaders(refreshHeaders)}');
 
     try {
       final response = await _client.post(
@@ -484,7 +485,7 @@ class ApiClient {
 
       debugPrint('=== GENERATE SESSION (TOKEN REFRESH) RESPONSE ===');
       debugPrint('Status Code: ${response.statusCode}');
-      debugPrint('Response: ${response.body}');
+      debugPrint('Response: ${ApiLogSanitizer.maskJsonString(response.body)}');
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         debugPrint(

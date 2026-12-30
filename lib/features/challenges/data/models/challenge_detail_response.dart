@@ -390,11 +390,16 @@ class ChallengeDetailParticipant {
           (json['user'] is Map
               ? json['user']['name']?.toString() ?? json['user']['username']?.toString() ?? 'User'
               : 'User'),
-      avatarUrl: json['avatarUrl']?.toString() ??
+      avatarUrl: json['profilePhotoUrl']?.toString() ??
+          json['avatarUrl']?.toString() ??
           json['avatar']?.toString() ??
           json['profilePicture']?.toString() ??
           (json['user'] is Map
-              ? json['user']['avatar']?.toString() ?? json['user']['profilePicture']?.toString() ?? ''
+              ? json['user']['profilePhotoUrl']?.toString() ??
+                  json['user']['avatarUrl']?.toString() ??
+                  json['user']['avatar']?.toString() ??
+                  json['user']['profilePicture']?.toString() ??
+                  ''
               : ''),
       score: (json['score'] is num)
           ? (json['score'] as num).toDouble()

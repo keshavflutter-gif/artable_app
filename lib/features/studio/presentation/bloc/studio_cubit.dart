@@ -1004,6 +1004,7 @@ class StudioCubit extends Cubit<StudioState> {
 
   String get recordedDuration => state.recordedDuration;
   String? get recordedVideoPath => state.recordedVideoPath;
+  bool get isGalleryImport => _isGalleryImport;
   String? get selectedThumbnailPath => state.selectedThumbnailPath;
   String? get videoTitle => state.videoTitle;
   String? get videoDescription => state.videoDescription;

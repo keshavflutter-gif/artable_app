@@ -11,7 +11,7 @@ abstract final class AppFormatters {
     final str = raw.trim();
     if (str.isEmpty) return null;
     final direct = DateTime.tryParse(str);
-    if (direct != null) return direct;
+    if (direct != null) return direct.toLocal();
     if (!str.contains('T')) {
       return DateTime.tryParse('${str}T00:00:00');
     }

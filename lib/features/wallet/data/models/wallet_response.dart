@@ -140,22 +140,15 @@ class WalletTransaction {
   }
 
   String get displayAmount {
-    if (signedAmount != null && signedAmount!.trim().isNotEmpty) {
-      final s = signedAmount!.trim();
-      if (s.startsWith('-')) {
-        return '-₹${s.substring(1)}';
-      }
-      if (s.startsWith('+')) {
-        return '+₹${s.substring(1)}';
-      }
-      return s;
-    }
+    final hasAmount = amount != null && amount!.trim().isNotEmpty;
     final amt = amountNum;
     if (isWithdrawal) {
       return '-₹${amt.toStringAsFixed(0)}';
     }
-    if (amt > 0) {
-      return '+₹${amt.toStringAsFixed(0)}';
+    if (hasAmount) {
+      return isCredit
+          ? '+₹${amt.toStringAsFixed(0)}'
+          : '₹${amt.toStringAsFixed(0)}';
     }
     if (coins != null && coins! > 0) {
       return '+${coins!} Coins';

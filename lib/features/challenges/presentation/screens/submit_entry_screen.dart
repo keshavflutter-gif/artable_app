@@ -48,12 +48,20 @@ class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
 
   Map<String, dynamic> get _challenge {
     final live = context.read<ChallengesCubit>().getChallengeDetail(widget.challengeId ?? '');
+    final fromCubit = context
+        .read<ChallengesCubit>()
+        .getChallengeById(widget.challengeId ?? '');
     if (live != null) {
+      final categoryLabel = (live.category?.name.isNotEmpty == true)
+          ? live.category!.name
+          : (live.categoryName.isNotEmpty
+              ? live.categoryName
+              : (fromCubit?['category']?.toString() ?? ''));
       return {
         'id': live.id,
         'title': live.title,
-        'category': live.category?.name ?? 'Dance',
-        'categoryId': live.category?.id,
+        'category': categoryLabel,
+        'categoryId': live.category?.id ?? fromCubit?['categoryId'],
         'prize': live.prizePoolLabel.isNotEmpty
             ? live.prizePoolLabel
             : (live.rewardPool.isNotEmpty
@@ -63,9 +71,6 @@ class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
         'imageUrl': live.bannerUrl.isNotEmpty ? live.bannerUrl : (live.category?.imageUrl ?? ''),
       };
     }
-    final fromCubit = context
-        .read<ChallengesCubit>()
-        .getChallengeById(widget.challengeId ?? '');
     if (fromCubit != null) return fromCubit;
     final id = (widget.challengeId ?? '').trim();
     if (id.isEmpty) {
@@ -80,7 +85,7 @@ class _SubmitEntryScreenState extends State<SubmitEntryScreen> {
     return {
       'id': id,
       'title': 'Challenge',
-      'category': 'Dance',
+      'category': '',
       'prize': '',
       'imageUrl': '',
     };

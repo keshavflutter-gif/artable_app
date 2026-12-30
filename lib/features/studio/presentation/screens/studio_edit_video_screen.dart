@@ -100,6 +100,7 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
 
   /// Guard and loader state while preparing and opening the music picker
   bool _openingMusic = false;
+  bool _isConfirmingDiscard = false;
 
   /// Bumps on each full clip reload so stale async inits are discarded.
   int _initGeneration = 0;
@@ -2152,7 +2153,65 @@ class _StudioEditVideoScreenState extends State<StudioEditVideoScreen>
   // ─────────────────────────────────────────────────────────────────────────
   // Build
   // ─────────────────────────────────────────────────────────────────────────
-  void _navigateBackFromEditor() {
+  Future<void> _navigateBackFromEditor() async {
+    if (_isConfirmingDiscard) return;
+    _isConfirmingDiscard = true;
+    final isDraft = widget.draftId != null && widget.draftId!.isNotEmpty;
+    bool confirmed = false;
+    try {
+      await _pauseAllPlayback();
+      if (!mounted) return;
+      final res = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF1C1C1E),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: const Text(
+            'Discard Video?',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: Text(
+            isDraft
+                ? 'Leaving the editor will discard your unsaved edits.'
+                : 'Leaving the editor will discard your recorded clip and unsaved edits.',
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13.5,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(
+                'Keep Editing',
+                style: TextStyle(color: Colors.white70),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(
+                'Discard',
+                style: TextStyle(
+                  color: Color(0xFFFF3D77),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      confirmed = res == true;
+    } finally {
+      _isConfirmingDiscard = false;
+    }
+    if (!confirmed || !mounted) return;
+
     _revertChangesIfNotConfirmed();
     StudioMusicPlaybackService.stop();
     for (final c in _controllers.values) {

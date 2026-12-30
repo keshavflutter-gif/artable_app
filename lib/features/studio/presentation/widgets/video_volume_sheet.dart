@@ -121,26 +121,29 @@ class _VideoVolumeSheetState extends State<VideoVolumeSheet> {
           ),
           const SizedBox(height: 18),
           Opacity(
-            opacity: widget.hasMusic ? 1 : 0.45,
-            child: IgnorePointer(
-              ignoring: !widget.hasMusic,
-              child: _VolumeRow(
-                icon: Icons.music_note_rounded,
-                label: widget.hasMusic ? 'Music' : 'Music (add a track first)',
-                value: _music,
-                accent: const Color(0xFFFF3D77),
-                onChanged: (v) {
-                  setState(() => _music = v);
-                  context.read<StudioCubit>().setMusicVolume(v);
-                  _emitLive();
-                },
-                onMuteToggle: () {
-                  final next = _music > 0.001 ? 0.0 : 1.0;
-                  setState(() => _music = next);
-                  context.read<StudioCubit>().setMusicVolume(next);
-                  _emitLive();
-                },
-              ),
+            opacity: widget.hasMusic ? 1 : 0.55,
+            child: _VolumeRow(
+              icon: Icons.music_note_rounded,
+              label: widget.hasMusic ? 'Music' : 'Music (add a track first)',
+              value: widget.hasMusic ? _music : 0.0,
+              accent: widget.hasMusic
+                  ? const Color(0xFFFF3D77)
+                  : Colors.grey.shade400,
+              onChanged: widget.hasMusic
+                  ? (v) {
+                      setState(() => _music = v);
+                      context.read<StudioCubit>().setMusicVolume(v);
+                      _emitLive();
+                    }
+                  : null,
+              onMuteToggle: widget.hasMusic
+                  ? () {
+                      final next = _music > 0.001 ? 0.0 : 1.0;
+                      setState(() => _music = next);
+                      context.read<StudioCubit>().setMusicVolume(next);
+                      _emitLive();
+                    }
+                  : null,
             ),
           ),
           const SizedBox(height: 22),
@@ -174,32 +177,34 @@ class _VolumeRow extends StatelessWidget {
   final String label;
   final double value;
   final Color accent;
-  final ValueChanged<double> onChanged;
-  final VoidCallback onMuteToggle;
+  final ValueChanged<double>? onChanged;
+  final VoidCallback? onMuteToggle;
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onChanged != null;
     final pct = (value * 100).round();
-    final muted = value <= 0.001;
+    final muted = !enabled || value <= 0.001;
+    final displayColor = enabled ? accent : Colors.grey.shade400;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(icon, size: 18, color: accent),
+            Icon(icon, size: 18, color: displayColor),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+                  color: enabled ? AppColors.text : Colors.grey.shade600,
                 ),
               ),
             ),
             Text(
-              muted ? 'Off' : '$pct%',
+              !enabled ? 'No track' : (muted ? 'Off' : '$pct%'),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -223,10 +228,13 @@ class _VolumeRow extends StatelessWidget {
         ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: accent,
-            inactiveTrackColor: accent.withValues(alpha: 0.15),
-            thumbColor: accent,
-            overlayColor: accent.withValues(alpha: 0.12),
+            activeTrackColor: displayColor,
+            inactiveTrackColor: displayColor.withValues(alpha: 0.15),
+            thumbColor: displayColor,
+            disabledThumbColor: Colors.grey.shade400,
+            disabledActiveTrackColor: Colors.grey.shade300,
+            disabledInactiveTrackColor: Colors.grey.shade200,
+            overlayColor: displayColor.withValues(alpha: 0.12),
             trackHeight: 3.5,
           ),
           child: Slider(

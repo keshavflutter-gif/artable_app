@@ -225,7 +225,12 @@ class ChallengesCubit extends Cubit<ChallengesState> {
       final updatedDetails =
           Map<String, ChallengeDetailData>.from(state.challengeDetails);
       for (final challenge in response.data) {
-        updatedDetails[challenge.id] = challenge;
+        final existing = updatedDetails[challenge.id];
+        updatedDetails[challenge.id] = (existing != null &&
+                existing.topParticipants.isNotEmpty &&
+                challenge.topParticipants.isEmpty)
+            ? challenge.copyWith(topParticipants: existing.topParticipants)
+            : challenge;
       }
 
       final updatedHasLoaded =
@@ -315,7 +320,12 @@ class ChallengesCubit extends Cubit<ChallengesState> {
       final updatedDetails =
           Map<String, ChallengeDetailData>.from(state.challengeDetails);
       for (final challenge in response.data) {
-        updatedDetails[challenge.id] = challenge;
+        final existing = updatedDetails[challenge.id];
+        updatedDetails[challenge.id] = (existing != null &&
+                existing.topParticipants.isNotEmpty &&
+                challenge.topParticipants.isEmpty)
+            ? challenge.copyWith(topParticipants: existing.topParticipants)
+            : challenge;
       }
 
       final updatedHasLoaded =

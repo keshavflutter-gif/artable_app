@@ -19,6 +19,7 @@ class RecordedVideoPreview extends StatelessWidget {
     required this.beautyIntensity,
     this.cropAspectRatio = '9:16',
     this.isMuted = false,
+    this.showCameraBadge = true,
     this.hasError = false,
     this.onRetry,
     this.clipControllers,
@@ -36,6 +37,7 @@ class RecordedVideoPreview extends StatelessWidget {
   final double beautyIntensity;
   final String cropAspectRatio;
   final bool isMuted;
+  final bool showCameraBadge;
   final bool hasError;
   final VoidCallback? onRetry;
 
@@ -176,7 +178,8 @@ class RecordedVideoPreview extends StatelessWidget {
               child: const SizedBox.expand(),
             ),
           ),
-          Positioned(
+          if (showCameraBadge)
+            Positioned(
             top: 12,
             left: 12,
             child: IgnorePointer(

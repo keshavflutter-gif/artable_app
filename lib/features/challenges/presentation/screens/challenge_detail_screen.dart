@@ -32,7 +32,9 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final id = widget.challengeId.trim();
       if (mounted && id.isNotEmpty) {
-        context.read<ChallengesCubit>().loadChallengeDetail(id);
+        context
+            .read<ChallengesCubit>()
+            .loadChallengeDetail(id, forceRefresh: true);
       }
     });
   }

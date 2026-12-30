@@ -236,15 +236,16 @@ class LeaderboardRankItem {
     if (bestScore != null) {
       return bestScore.toStringAsFixed(1);
     }
-    if (leaderboardScore != null) {
-      return leaderboardScore!.toString();
-    }
     return '0.0';
   }
 
   String get displayVotes {
     if (votesLabel != null && votesLabel!.trim().isNotEmpty) {
-      return votesLabel!.trim();
+      final label = votesLabel!.trim();
+      if (RegExp(r'^1\s+votes$', caseSensitive: false).hasMatch(label)) {
+        return '1 vote';
+      }
+      return label;
     }
     final v = votes ?? 0;
     return '$v ${v == 1 ? 'vote' : 'votes'}';
@@ -290,7 +291,7 @@ class LeaderboardRankItem {
         _parseInt(json['votesCount']);
 
     return LeaderboardRankItem(
-      rank: _parseInt(json['rank']) ?? 1,
+      rank: _parseInt(json['rank']) ?? 0,
       user: json['user'] is Map
           ? LeaderboardUser.fromJson(
               Map<String, dynamic>.from(json['user'] as Map))

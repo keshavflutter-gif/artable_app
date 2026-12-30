@@ -206,7 +206,9 @@ class _VideoTrimmerSheetState extends State<VideoTrimmerSheet> {
   @override
   Widget build(BuildContext context) {
     final clipDuration = (_endSeconds - _startSeconds).clamp(1.0, _totalDuration);
-    final formattedClip = _formatSeconds(clipDuration);
+    final speed = context.read<StudioCubit>().speedMultiplier.clamp(0.4, 4.0);
+    final effectiveClipDuration = (clipDuration / speed).clamp(0.5, _totalDuration);
+    final formattedClip = _formatSeconds(effectiveClipDuration);
 
     return Container(
       decoration: const BoxDecoration(

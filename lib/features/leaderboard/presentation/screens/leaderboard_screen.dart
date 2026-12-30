@@ -175,7 +175,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                   item: rankingsList[i],
                                   rank: rankingsList[i].rank > 0
                                       ? rankingsList[i].rank
-                                      : i + 1,
+                                      : 0,
                                   isCurrentUser:
                                       currentUserId != null &&
                                       rankingsList[i].user?.id == currentUserId,
@@ -374,13 +374,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     String? currentUserId,
     String? profileScoreFallback,
   }) {
-    final rank1 = top3.firstWhere((p) => p.rank == 1, orElse: () => top3.first);
-    final rank2 = top3.length > 1
-        ? top3.firstWhere((p) => p.rank == 2, orElse: () => top3[1])
-        : null;
-    final rank3 = top3.length > 2
-        ? top3.firstWhere((p) => p.rank == 3, orElse: () => top3[2])
-        : null;
+    final rank1 = top3.first;
+    final rank2 = top3.length > 1 ? top3[1] : null;
+    final rank3 = top3.length > 2 ? top3[2] : null;
 
     String? overrideFor(LeaderboardRankItem item) {
       final isMe =
@@ -553,17 +549,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       }
 
       final v = user['votes'] ?? user['totalVotes'];
-      if (v is num) {
-        votesText = '$v ${v == 1 ? 'vote' : 'votes'}';
-      } else if (v != null && v.toString().isNotEmpty) {
-        votesText = '${v.toString()} votes';
-      } else {
-        votesText = '0 votes';
-      }
+      final parsedV = v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
+      votesText = '$parsedV ${parsedV == 1 ? 'vote' : 'votes'}';
 
       final userId = user['id']?.toString() ?? auth.userId;
       final index = fallbackRankings.indexWhere((u) => u['id'] == userId);
-      rank = index >= 0 ? index + 1 : 1;
+      rank = index >= 0 ? index + 1 : 0;
     }
 
     return Container(
@@ -603,22 +594,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   letterSpacing: 0.5,
                 ),
               ),
-              Text(
-                votesText,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF8B3DFF),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Text(
-                '#$rank',
+                rank > 0 ? '#$rank' : '#-',
                 style: const TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 22,
@@ -707,16 +689,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    votesText,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF8B3DFF),
-                    ),
-                  ),
                 ],
               ),
             ],
@@ -777,7 +749,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 SizedBox(
                   width: 24,
                   child: Text(
-                    '$rank',
+                    rank > 0 ? '$rank' : '-',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontFamily: 'Poppins',
@@ -892,7 +864,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     required int rank,
     required bool isCurrentUser,
   }) {
-    final votes = user['votes']?.toString() ?? '0';
+    final votesNum = int.tryParse(user['votes']?.toString() ?? '') ?? 0;
+    final votesLabel = '$votesNum ${votesNum == 1 ? 'vote' : 'votes'}';
     final isVerified = user['verified'] == true;
 
     return Container(
@@ -939,7 +912,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 SizedBox(
                   width: 24,
                   child: Text(
-                    '$rank',
+                    rank > 0 ? '$rank' : '-',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontFamily: 'Poppins',
@@ -988,7 +961,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${user['category']} · $votes votes',
+                        '${user['category']} · $votesLabel',
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 11,
