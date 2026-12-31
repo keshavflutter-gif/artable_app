@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:artable_app/core/constants/api_constants.dart';
 import 'package:artable_app/core/network/api_auth_headers.dart';
@@ -117,23 +118,36 @@ class WalletRepository {
     String? sessionToken,
     String? refreshToken,
   }) async {
-    final headers = ApiResponseHelpers.authHeaders(
-      sessionToken: sessionToken,
-      refreshToken: refreshToken,
+    final headers = Map<String, String>.from(
+      ApiResponseHelpers.authHeaders(
+            sessionToken: sessionToken,
+            refreshToken: refreshToken,
+          ) ??
+          const <String, String>{},
     );
+    headers['Idempotency-Key'] = _newIdempotencyKey();
+
+    final sendAmount =
+        amount == amount.roundToDouble() ? amount.round() : amount;
 
     debugPrint(
-      '=== POST WALLET WITHDRAW === amount=$amount currency=$currency',
+      '=== POST WALLET WITHDRAW === amount=$sendAmount currency=$currency',
     );
 
     return _apiClient.post(
       ApiConstants.walletWithdraw,
       body: {
-        'amount': amount,
+        'amount': sendAmount,
         'currency': currency,
       },
       headers: headers,
     );
+  }
+
+  static String _newIdempotencyKey() {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final rand = Random.secure().nextInt(1 << 32);
+    return 'wd-$now-$rand';
   }
 
   Future<List<Map<String, dynamic>>> getWithdrawals({

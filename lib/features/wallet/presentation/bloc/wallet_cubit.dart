@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:artable_app/core/network/api_exception.dart';
 import 'package:artable_app/core/storage/local_storage.dart';
 import 'package:artable_app/features/auth/presentation/bloc/auth_cubit.dart';
 import 'package:artable_app/features/wallet/data/models/wallet_response.dart';
@@ -142,8 +143,14 @@ class WalletCubit extends Cubit<WalletState> {
           res['message']?.toString() ?? 'Unable to submit withdrawal request.';
       emit(state.copyWith(isLoading: false, errorMessage: msg));
       return msg;
+    } on ApiException catch (e) {
+      final msg = e.message.trim().isNotEmpty
+          ? e.message
+          : 'Unable to submit withdrawal request.';
+      emit(state.copyWith(isLoading: false, errorMessage: msg));
+      return msg;
     } catch (e) {
-      final msg = 'Failed to request withdrawal: $e';
+      const msg = 'Unable to submit withdrawal request. Please try again.';
       emit(state.copyWith(isLoading: false, errorMessage: msg));
       return msg;
     }

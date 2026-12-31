@@ -25,6 +25,11 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
   void initState() {
     super.initState();
     _amountController.text = '0.00';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Withdraw screen must refresh wallet from GET /app/wallet only.
+      context.read<WalletCubit>().loadWalletInfo(forceRefresh: true);
+    });
   }
 
   @override
@@ -66,8 +71,14 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
   @override
   Widget build(BuildContext context) {
     final walletState = context.watch<WalletCubit>().state;
-    final availableStr =
-        walletState.walletData?.displayAvailableBalance ?? '₹0.00';
+    final walletData = walletState.walletData;
+    final availableBalance = walletData?.wallet?.balanceNum ?? 0.0;
+    final availableStr = '₹${availableBalance.toStringAsFixed(2)}';
+    final minWithdrawal = walletData?.minimumWithdrawalAmount ?? 50.0;
+    final minWithdrawalLabel = minWithdrawal == minWithdrawal.roundToDouble()
+        ? minWithdrawal.toStringAsFixed(0)
+        : minWithdrawal.toStringAsFixed(2);
+    final withdrawalEnabled = walletData?.withdrawalEnabled ?? true;
 
     if (_success) {
       return AppScreen(
@@ -273,9 +284,9 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                     const SizedBox(height: 6),
 
                     // Minimum Warning
-                    const Text(
-                      'Minimum withdrawal: ₹50',
-                      style: TextStyle(
+                    Text(
+                      'Minimum withdrawal: ₹$minWithdrawalLabel',
+                      style: const TextStyle(
                         fontFamily: 'Inter',
                         color: Color(0xFF8B849C),
                         fontWeight: FontWeight.w500,
@@ -318,91 +329,6 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                       }).toList(),
                     ),
                     const SizedBox(height: 24),
-
-                    // Verified Bank Account Card
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFECE8F5), width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF5E2EAA).withValues(alpha: 0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF3EAFD),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.account_balance_outlined,
-                              color: Color(0xFF8B3DFF),
-                              size: 18,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Bank Account (Razorpay)',
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    color: Color(0xFF241E38),
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  '•••• •••• •••• 4821',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    color: Color(0xFF8B849C),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                // Verified Badge
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE6F8F3),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Text(
-                                    'VERIFIED',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      color: Color(0xFF00C897),
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 7.5,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(
-                            Icons.check_circle,
-                            color: Color(0xFF8B3DFF),
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
 
                     // Payout info box
                     Container(
@@ -454,7 +380,9 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                     const SizedBox(height: 24),
 
                     // Request Button
-                    Container(
+                    Opacity(
+                      opacity: withdrawalEnabled ? 1 : 0.45,
+                      child: Container(
                       height: 54,
                       width: double.infinity,
                       decoration: BoxDecoration(
@@ -471,26 +399,19 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          onTap: _submitting
+                          onTap: (_submitting || !withdrawalEnabled)
                               ? null
                               : () async {
                                   final parsed =
                                       double.tryParse(_amountController.text) ??
                                           0.0;
-                                  final available = double.tryParse(
-                                        availableStr.replaceAll(
-                                          RegExp(r'[^0-9.]'),
-                                          '',
-                                        ),
-                                      ) ??
-                                      0.0;
-                                  if (parsed < 50.0) {
+                                  if (parsed < minWithdrawal) {
                                     _showErrorSnackBar(
-                                      'Minimum withdrawal amount is ₹50.',
+                                      'Minimum withdrawal amount is ₹$minWithdrawalLabel.',
                                     );
                                     return;
                                   }
-                                  if (parsed > available) {
+                                  if (parsed > availableBalance) {
                                     _showErrorSnackBar(
                                       'Amount exceeds available balance ($availableStr).',
                                     );
@@ -505,6 +426,8 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                                   if (err == null) {
                                     setState(() => _success = true);
                                   } else {
+                                    // Includes backend messages such as
+                                    // "No payout bank account is configured".
                                     _showErrorSnackBar(err);
                                   }
                                 },
@@ -519,9 +442,11 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text(
-                                    'Request Withdrawal',
-                                    style: TextStyle(
+                                : Text(
+                                    withdrawalEnabled
+                                        ? 'Request Withdrawal'
+                                        : 'Withdrawals Unavailable',
+                                    style: const TextStyle(
                                       fontFamily: 'Poppins',
                                       color: Colors.white,
                                       fontWeight: FontWeight.w800,
@@ -531,6 +456,7 @@ class _WithdrawalRequestScreenState extends State<WithdrawalRequestScreen> {
                           ),
                         ),
                       ),
+                    ),
                     ),
                     const SizedBox(height: 12),
 

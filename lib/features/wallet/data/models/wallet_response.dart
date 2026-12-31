@@ -252,7 +252,7 @@ class WalletData {
           : null,
       minimumWithdrawalAmount:
           (json['minimumWithdrawalAmount'] as num?)?.toDouble() ?? 50.0,
-      withdrawalEnabled: json['withdrawalEnabled'] == true,
+      withdrawalEnabled: json['withdrawalEnabled'] != false,
       pendingAmount: (json['pendingAmount'] as num?)?.toDouble() ?? 0.0,
       withdrawnAmount: json['withdrawnAmount']?.toString(),
       earningsSummary: parsedSummary,
